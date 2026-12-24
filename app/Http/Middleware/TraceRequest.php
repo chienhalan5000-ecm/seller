@@ -40,7 +40,8 @@ class TraceRequest
             $response = $next($request); // an exception is already a response here
 
             if ($route = $request->route()) {
-                $span->updateName("{$method} /{$route->uri()}")->setAttribute('http.route', "/{$route->uri()}");
+                $path = '/'.ltrim($route->uri(), '/');
+                $span->updateName("{$method} {$path}")->setAttribute('http.route', $path);
             }
             $span->setAttribute('http.response.status_code', $response->getStatusCode());
             if ($response->isServerError()) {

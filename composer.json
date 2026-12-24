@@ -8,6 +8,7 @@
         "ext-pcntl": "*",
         "ext-pdo_pgsql": "*",
         "ext-protobuf": "*",
+        "inertiajs/inertia-laravel": "^3.8",
         "laravel/framework": "^13.49",
         "open-telemetry/exporter-otlp": "^1.8",
         "open-telemetry/sdk": "^1.21"

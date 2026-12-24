@@ -10,4 +10,12 @@ bootstrap/cache/*.php
 !db
 !php.ini
 !public
+public/build
 !routes
+!storage
+storage/framework/views/*.php
+!package.json
+!package-lock.json
+!.npmrc
+!vite.config.ts
+!resources

@@ -20,6 +20,10 @@
         <ini name="memory_limit" value="512M"/>
         <!-- `testing` would hide the sample route and change how Laravel behaves. TEST_DATABASE_URL is in README.md. -->
         <env name="APP_ENV" value="dev"/>
+        <env name="SELLER_HOST" value="seller.ecm.test"/>
+        <env name="ADMIN_HOST" value="admin.ecm.test"/>
+        <!-- Must have no effect, see PagesTest. -->
+        <env name="INERTIA_SSR_ENABLED" value="true"/>
         <env name="OTEL_SERVICE_NAME" value="seller"/>
         <env name="OTEL_EXPORTER_OTLP_ENDPOINT" value="http://127.0.0.1:9"/>
     </php>

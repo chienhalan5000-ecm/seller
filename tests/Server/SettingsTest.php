@@ -25,6 +25,12 @@ class SettingsTest extends TestCase
             'endpoint missing' => ['OTEL_EXPORTER_OTLP_ENDPOINT', false],
             'endpoint without scheme' => ['OTEL_EXPORTER_OTLP_ENDPOINT', 'otel-collector:4318'],
             'port is not a number' => ['PORT', 'http'],
+            'seller site missing' => ['SELLER_HOST', false],
+            'seller site with a scheme' => ['SELLER_HOST', 'https://seller.ecm.test'],
+            'admin site missing' => ['ADMIN_HOST', false],
+            'admin site with a port' => ['ADMIN_HOST', 'admin.ecm.test:8080'],
+            'admin site in capitals' => ['ADMIN_HOST', 'Admin.ecm.test'],
+            'both sites on one host' => ['ADMIN_HOST', 'seller.ecm.test'],
         ];
     }
 

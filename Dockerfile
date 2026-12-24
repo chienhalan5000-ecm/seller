@@ -13,6 +13,15 @@ ENV COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_HOME=/tmp/composer
 FROM composer AS dev
 COPY --from=amacneil/dbmate:2.39.0@sha256:cf738768465232029c7f74bf0512f8e7d3a50e074ee59dcdc36843b5916b46a4 /usr/local/bin/dbmate /usr/local/bin/dbmate
 
+# The pages. Node.js is only in this stage.
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS pages
+WORKDIR /app
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
+COPY vite.config.ts ./
+COPY resources resources
+RUN npm run build
+
 FROM composer AS build
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --no-progress --no-autoloader
@@ -20,6 +29,9 @@ COPY . .
 # Also writes bootstrap/cache, the list of packages and providers. There is no config or route cache: it would freeze
 # APP_ENV in the image and gave 2 to 14 % (RESULTS.md).
 RUN composer dump-autoload --no-dev
+# The root file system is read-only, so the templates are compiled here. Then only the web server needs these files.
+RUN php artisan view:cache \
+  && rm -r package.json package-lock.json .npmrc vite.config.ts resources/js resources/css resources/icon.svg
 
 # The libraries that FrankenPHP, PHP and the extensions need, for a base image without a package manager.
 FROM php AS libraries
@@ -46,6 +58,7 @@ COPY --from=php /usr/local/lib/php/extensions /usr/local/lib/php/extensions
 COPY --from=php /usr/local/etc/php /usr/local/etc/php
 WORKDIR /app
 COPY --from=build /app /app
+COPY --from=pages /app/public/build public/build
 USER 10001:10001
 ENV XDG_CONFIG_HOME=/tmp XDG_DATA_HOME=/tmp
 EXPOSE 8080

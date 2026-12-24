@@ -16,7 +16,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:18.7-trixie@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
@@ -35,9 +35,22 @@ jobs:
         run: |
           changed=$(git diff --name-only --diff-filter=MDR "origin/$GITHUB_BASE_REF...HEAD" -- db/migrations)
           [ -z "$changed" ] || { echo "write a new migration instead of changing: $changed"; exit 1; }
+      # The pages come first: the PHP tests read the built files, and there is no Node.js in the PHP container.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - run: npm ci
+      - run: npm run check # formatter, linter, type check, build, tests of the built files
       # PHP, FrankenPHP and the extensions of the production image, plus Composer and dbmate.
       - run: docker build --target dev --tag seller-dev .
       - run: >
           docker run --rm --network host --volume "$PWD:/app"
           --env TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres
           seller-dev sh -ec 'composer install --no-interaction --no-progress; composer check'
+      # Builds the production image and opens it in Chromium.
+      - run: docker compose -f tests/compose.yaml run --rm seller-test-browser
+      - name: The image has no Node.js
+        run: |
+          image=$(docker create ecm-dev/seller-test-site)
+          ! docker export "$image" | tar -t | grep -E '(^|/)(node|npm|npx|node_modules)(/|$)'

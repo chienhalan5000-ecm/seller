@@ -25,6 +25,8 @@ class StartCommand extends Command
             'OTEL_SERVICE_NAME' => config('tracing.service_name'),
             'OTEL_EXPORTER_OTLP_ENDPOINT' => config('tracing.endpoint'),
             'PORT' => getenv('PORT') ?: null,
+            'SELLER_HOST' => config('sites.seller'),
+            'ADMIN_HOST' => config('sites.admin'),
         ];
 
         $validator = Validator::make($settings, [
@@ -33,6 +35,9 @@ class StartCommand extends Command
             'OTEL_SERVICE_NAME' => ['required'],
             'OTEL_EXPORTER_OTLP_ENDPOINT' => ['required', 'url:http,https'],
             'PORT' => ['nullable', 'integer', 'between:1,65535'],
+            // Exactly as a browser sends it: only the name, in small letters.
+            'SELLER_HOST' => ['required', 'regex:/^[a-z0-9.-]+$/'],
+            'ADMIN_HOST' => ['required', 'regex:/^[a-z0-9.-]+$/', 'different:SELLER_HOST'],
         ], attributes: array_combine(array_keys($settings), array_keys($settings)));
 
         if ($validator->fails()) {

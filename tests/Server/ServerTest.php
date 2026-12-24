@@ -150,18 +150,20 @@ class ServerTest extends TestCase
     {
         $server = new Server;
         $id = $this->lockedPing($server);
-        $healthy = [];
+        $healthy = $file = [];
 
         $answers = $server->send(
             array_fill(0, 6, ['/dev/ping', ['id' => $id]]),
-            function () use ($server, &$healthy): void {
+            function () use ($server, &$healthy, &$file): void {
                 $healthy = $server->get('/healthz');
+                $file = $server->open('/build/assets/nothing.js'); // files do not wait for PHP either
                 TestDatabase::shared()->admin->exec('COMMIT');
             },
         );
 
         $this->assertSame(200, $healthy['status']);
         $this->assertLessThan(0.2, $healthy['seconds']);
+        $this->assertSame(404, $file['status']);
         $this->assertSame([202], array_values(array_unique(array_column($answers, 'status'))));
         $server->stop();
     }

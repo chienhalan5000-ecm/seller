@@ -1,2 +1,5 @@
 /bootstrap/cache/*.php
 /vendor/
+/node_modules/
+/public/build/
+/storage/framework/views/*.php

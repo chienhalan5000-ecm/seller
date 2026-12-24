@@ -94,11 +94,28 @@
 		-Server
 		-Via
 	}
+	# Set here and not in PHP, so that no answer can miss them. No page has inline code: README.md, "Rules for pages".
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
 
 	# Answered here and not in PHP: the process is alive also when every thread is busy. /readyz goes through PHP.
 	handle /healthz {
 		header Content-Type application/json
 		respond `{"status":"ok"}`
+	}
+
+	# The built files of the pages. Their names have a hash of the content, so a browser never asks again. The manifest
+	# next to them stays private: it names the pages of both sites.
+	handle /build/assets/* {
+		root * public
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		# Only here. Compressing an answer that holds a secret together with input of a client can show the secret.
+		encode zstd gzip
+		file_server
 	}
 
 	@without_body {

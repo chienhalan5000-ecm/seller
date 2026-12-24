@@ -72,6 +72,35 @@ final class Server
     }
 
     /**
+     * A GET with chosen request headers, which also returns the headers of the answer.
+     *
+     * @param  list<string>  $headers
+     * @return array{status: int, headers: array<string, string>, body: string}
+     */
+    public function open(string $path, array $headers = []): array
+    {
+        $received = [];
+        $handle = curl_init($this->url.$path);
+        curl_setopt_array($handle, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_PATH_AS_IS => true,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_HEADERFUNCTION => function ($handle, string $line) use (&$received): int {
+                if (str_contains($line, ': ')) {
+                    [$name, $value] = explode(': ', trim($line), 2);
+                    $received[strtolower($name)] = isset($received[strtolower($name)]) ? "twice: {$value}" : $value;
+                }
+
+                return strlen($line);
+            },
+        ]);
+        $body = (string) curl_exec($handle);
+
+        return ['status' => curl_getinfo($handle, CURLINFO_RESPONSE_CODE), 'headers' => $received, 'body' => $body];
+    }
+
+    /**
      * @param  string|array<string, mixed>  $body
      * @return array{status: int, type: string, body: string, seconds: float}
      */

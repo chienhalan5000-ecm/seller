@@ -57,6 +57,7 @@ class TracingTest extends TestCase
     public function test_a_failed_request_is_an_error_and_an_unknown_path_is_not_a_name(): void
     {
         $this->get('/product/7');
+        $this->get('http://seller.ecm.test/');
         $this->app['db']->statement('RESET SESSION AUTHORIZATION');
         $this->app['db']->statement('REVOKE INSERT ON outbox FROM seller_app');
         $this->app['db']->statement('SET SESSION AUTHORIZATION seller_app');
@@ -66,6 +67,7 @@ class TracingTest extends TestCase
 
         $this->assertSame('GET', $spans[0]->getName());
         $this->assertSame(StatusCode::STATUS_UNSET, $spans[0]->getStatus()->getCode());
+        $this->assertSame('GET /', $spans[1]->getName());
         $this->assertSame(StatusCode::STATUS_ERROR, array_last($spans)?->getStatus()->getCode());
     }
 }

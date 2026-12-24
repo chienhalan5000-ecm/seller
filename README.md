@@ -1,33 +1,48 @@
 # seller
 
 Owns shops and their approval, and serves the seller centre and the admin pages. Laravel 13 on PHP 8.5, served by
-FrankenPHP, with PostgreSQL and events through an outbox table. Today it is a skeleton: readiness and the sample
-`POST /dev/ping`, which goes away with the first real event. The pages (Inertia and React, ADR 0016) come next. Why each
-tool was chosen and what was measured is in [RESULTS.md](RESULTS.md).
+FrankenPHP, with PostgreSQL and events through an outbox table. The pages are React, connected to Laravel by Inertia
+(ADR 0016). Today it is a skeleton: readiness, the sample `POST /dev/ping` and three sample pages with invented data. Why
+each tool was chosen and what was measured is in [RESULTS.md](RESULTS.md).
 
 ## Run and test
 
-Everything runs in containers on the PC, in `/opt/ecm/seller`. Nothing needs PHP on the host. Compose may warn about
-orphan containers of other services; ignore it and never add `--remove-orphans`.
+Everything runs in containers on the PC, in `/opt/ecm/seller`. Nothing needs PHP or Node.js on the host. Compose may warn
+about orphan containers of other services; ignore it and never add `--remove-orphans`. The pages come first, because the
+PHP tests read the built files in `public/build`:
+
+    npmc() { docker compose -f tests/compose.yaml run --rm seller-test-npm npm "$@"; }
+    npmc ci
+    npmc run check              # what CI runs: Prettier, oxlint, TypeScript, build, tests of the built files; 5 s
+    npmc run format
 
     phpc() { docker compose -f tests/compose.yaml run --rm seller-test-php "$@"; }
     phpc composer install
     phpc composer check         # what CI runs: Pint, PHPStan, PHPUnit; about 45 s
     phpc composer format        # fix the formatting
     phpc vendor/bin/phpunit --testsuite feature    # the fast half, 1 s
-    docker compose -f tests/compose.yaml rm -sfv seller-test-postgres    # when you are done
+
+    docker compose -f tests/compose.yaml up -d --build --wait seller-test-site    # the production image
+    docker compose -f tests/compose.yaml run --rm seller-test-browser             # opens it in Chromium; 6 s
+    docker compose -f tests/compose.yaml rm -sfv seller-test-postgres seller-test-site    # when you are done
 
 Start it on the shared dev stack, from `/opt/ecm/compose`:
 
     docker compose -f compose.yaml -f services/seller.yaml --profile seller up -d --build --wait seller
 
-It listens on `http://seller:8080` inside the network `ecm-dev`. Traces are in Jaeger, http://100.73.139.102:16686.
+It listens on `http://seller:8080` inside the network `ecm-dev`. Traces are in Jaeger, http://100.73.139.102:16686. The
+pages answer only under the names of the two sites, which have no DNS yet. To see them, put
+`127.0.0.1 seller.ecm.test admin.ecm.test` into the `hosts` file of your computer, open a tunnel, and go to
+http://seller.ecm.test:8080. The address of the container is in `docker inspect ecm-dev-seller-1`.
+
+    ssh -L 8080:<address of the container>:8080 root@100.73.139.102
 
 ## Layout
 
 The usual Laravel folders. What is special here:
 
     app/Outbox.php                       publish an event
+    app/Http/Site.php                    the two sites, seller and admin
     app/Http/Problem.php                 every error as application/problem+json
     app/Http/Requests/ApiRequest.php     base of all form requests; refuses unknown fields and query parameters
     app/Http/Middleware/TraceRequest.php, app/Providers/TracingServiceProvider.php, app/Tracing/    OpenTelemetry
@@ -35,9 +50,13 @@ The usual Laravel folders. What is special here:
     app/Console/Commands/StartCommand.php    checks the settings, then becomes the web server
     config/                              only what differs from the defaults of the framework
     db/migrations/                       dbmate, plain SQL, up and down. There are no Laravel migrations
-    routes/api.php, routes/dev.php       without the prefix /api; dev.php is loaded only with APP_ENV=dev
+    routes/seller.php, routes/admin.php  the pages of each site, only under its host name
+    routes/api.php, routes/dev.php       on every host, without the prefix /api; dev.php only with APP_ENV=dev
+    resources/js/seller.tsx, admin.tsx   the entry of each site; its pages are in resources/js/<site>/pages
+    resources/views/                     the HTML around the pages, and the error page
     tests/Feature/                       inside PHPUnit, each test in a transaction that is rolled back
     tests/Server/                        against the real server as its own process
+    tests/js/, tests/browser/            the built files, and the production image in Chromium
     Caddyfile, php.ini                   FrankenPHP: 5 threads, limits, /healthz, the way of a request body
 
 ## The way of a request
@@ -45,6 +64,7 @@ The usual Laravel folders. What is special here:
 Browsers reach this service through Cloudflare Tunnel, not through the BFF. PHP has 5 threads, and it holds one while it
 reads a body, so Caddy collects each body before it asks PHP:
 
+    /build/assets/     :8080 answers with the file, never PHP
     no body            :8080 -> PHP
     body below 10 kB   :8080 collects it -> socket php -> PHP
     larger, or chunked :8080 counts, at most 16 -> socket body collects it -> socket php -> PHP
@@ -53,10 +73,29 @@ reads a body, so Caddy collects each body before it asks PHP:
   belong here, they go to R2.
 - `$request->ip()` is the address of whoever connected to port 8080, so behind the tunnel it is `cloudflared`. Before you
   use a client address, configure `trustProxies` for that address only.
-- `php` never gets a request with a body directly. A new `handle` for static files goes above `@without_body`, inside the
-  site of port 8080.
+- `php` never gets a request with a body directly.
 
-## Add a feature
+## Add a page
+
+1. A line in `pages()` of `tests/Feature/PagesTest.php`: address, component, and every field the page may send. A page
+   without a line there fails a test.
+2. A route in `routes/<site>.php`, a controller that returns `Inertia::render('Name', [...])`, and
+   `resources/js/<site>/pages/Name.tsx`. `ProductController` is the pattern. Link to other pages with `<Link>`.
+
+Rules for pages:
+
+- **Props are public.** Everybody can read them in the browser, also what the page does not show. List each field with
+  `only(...)` and never pass a model, a relation or `toArray()`. The same goes for a prop shared with all pages.
+- **No inline code.** The policy in `Caddyfile` allows only files from this host. These do not work, and must not be made to
+  work with `unsafe-inline`: `<style>`, a `style` attribute in HTML, `<script>` with code, `onclick`, `Vite::prefetch()`,
+  files or images of another host. `style={{...}}` of React does work. Never use `dangerouslySetInnerHTML`.
+- **A site is a host name**, not a permission. The files of both sites are public, and hiding a button protects nothing:
+  the controller checks the rights in every request.
+- **Errors:** `abort(404)` shows `resources/views/error.blade.php` to a browser and problem+json to every other client. A
+  failed `<Link>` opens its address again and ends there too.
+- There is no session, login or CSRF check yet, so no page may change data. ECM-6 adds them.
+
+## Add an API
 
 1. A migration in `db/migrations`, named `<UTC time>_<what>.sql`. Never edit one that is on `main`. The app role can
    read and write every new table; revoke what it does not need.
@@ -84,7 +123,8 @@ Rules that are easy to miss:
 | `APP_ENV` | `dev` or `production`. `/dev/ping` exists only in `dev` |
 | `DATABASE_URL_FILE` | path of a file with the `postgres://` URL of `seller_app` |
 | `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT` | name in traces, and the collector, for example `http://otel-collector:4318` |
+| `SELLER_HOST`, `ADMIN_HOST` | the host name of each site, in small letters, without scheme and port. They must differ |
 | `PORT` | default 8080 |
 
-The container needs a writable `/tmp`. `GET /healthz` answers while the process runs, also when all threads are busy.
+Server-side rendering is off in `config/inertia.php`, and no variable turns it on. The container needs a writable `/tmp`. `GET /healthz` answers while the process runs, also when all threads are busy.
 `GET /readyz` answers 503 when PostgreSQL does not answer within 2 seconds.
