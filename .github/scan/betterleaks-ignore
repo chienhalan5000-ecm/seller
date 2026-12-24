@@ -1,0 +1,8 @@
+# Values that look like secrets and are not. One SHA-256 of the exact value per line (`betterleaks fingerprint`, or the
+# log of the failed scan), with the reason above it. Never add a real secret: replace it at its source instead.
+
+# tests/Server: the password in a URL that the service must refuse without printing it
+f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7
+# tests/TestDatabase.php: the password of the throwaway test database, and the line that builds its URL
+2c8c54505c874605733cf087c2244bdd0701306d2dcae3f3a8fd8d3fb8eccb9c
+7eca80274f26aa8668b1affc60b0d702ef2bf54adc6f2880be5a9106eb289335

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         cacheDirectory="/tmp/phpunit"
+         colors="true"
+         failOnDeprecation="true"
+         failOnPhpunitDeprecation="true"
+         failOnRisky="true"
+         failOnWarning="true">
+    <testsuites>
+        <testsuite name="feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+        <testsuite name="server">
+            <directory>tests/Server</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <ini name="memory_limit" value="512M"/>
+        <!-- `testing` would hide the sample route and change how Laravel behaves. TEST_DATABASE_URL is in README.md. -->
+        <env name="APP_ENV" value="dev"/>
+        <env name="OTEL_SERVICE_NAME" value="seller"/>
+        <env name="OTEL_EXPORTER_OTLP_ENDPOINT" value="http://127.0.0.1:9"/>
+    </php>
+</phpunit>

@@ -1,0 +1,43 @@
+name: ci
+on:
+  pull_request:
+    paths-ignore: &docs ['**.md']
+  push:
+    branches: [main]
+    paths-ignore: *docs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.7-trixie@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['127.0.0.1:5432:5432']
+        options: --health-cmd "pg_isready -q -h 127.0.0.1 -U postgres" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # dbmate does not notice when a migration that already ran is changed (ADR 0005).
+      - name: Migrations on main are unchanged
+        if: github.event_name == 'pull_request'
+        run: |
+          changed=$(git diff --name-only --diff-filter=MDR "origin/$GITHUB_BASE_REF...HEAD" -- db/migrations)
+          [ -z "$changed" ] || { echo "write a new migration instead of changing: $changed"; exit 1; }
+      # PHP, FrankenPHP and the extensions of the production image, plus Composer and dbmate.
+      - run: docker build --target dev --tag seller-dev .
+      - run: >
+          docker run --rm --network host --volume "$PWD:/app"
+          --env TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres
+          seller-dev sh -ec 'composer install --no-interaction --no-progress; composer check'

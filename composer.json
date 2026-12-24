@@ -1,0 +1,54 @@
+{
+    "name": "chienhalan5000-ecm/seller",
+    "description": "Shops, their approval, the seller centre and the admin pages.",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "~8.5.0",
+        "ext-pcntl": "*",
+        "ext-pdo_pgsql": "*",
+        "ext-protobuf": "*",
+        "laravel/framework": "^13.49",
+        "open-telemetry/exporter-otlp": "^1.8",
+        "open-telemetry/sdk": "^1.21"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.16",
+        "laravel/pint": "^1.33",
+        "phpunit/phpunit": "^13.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "post-autoload-dump": "@php artisan package:discover",
+        "format": "pint",
+        "analyse": [
+            "@putenv DATABASE_URL_FILE=/dev/null",
+            "phpstan analyse --memory-limit=1G"
+        ],
+        "test": "phpunit",
+        "check": [
+            "pint --test",
+            "@analyse",
+            "@test"
+        ]
+    },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": true,
+            "tbachert/spi": true
+        },
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

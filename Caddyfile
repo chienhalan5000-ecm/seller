@@ -1,0 +1,152 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	# How long running requests may take after SIGTERM. The container has 10 seconds.
+	grace_period 8s
+	log {
+		output stdout
+		level WARN
+		format json {
+			time_key time
+			time_format rfc3339_nano
+			message_key msg
+			level_key level
+			level_format upper
+		}
+	}
+	servers {
+		# No h2c and h3: without TLS Caddy would only warn about them at every start.
+		protocols h1
+		# The two sockets below pass on the X-Forwarded headers they get.
+		trusted_proxies_unix
+		timeouts {
+			read_header 5s
+			# For the whole body. Clients are browsers of sellers, so this has to allow 1 MiB on a slow line.
+			read_body 10s
+		}
+	}
+	frankenphp {
+		# One request per thread and one database connection per request, so at most 5 connections.
+		num_threads 5
+		max_threads 5
+		# A request that finds no free thread in time gets 503.
+		max_wait_time 3s
+	}
+}
+
+# Answers that do not come from Laravel are application/problem+json too. They have no trace_id, because the request never
+# reached the code that starts a trace.
+(problem) {
+	# Two cases write an answer without a content type: a proxy when the body did not arrive in time (499), and FrankenPHP
+	# when no thread is free or the path is malformed.
+	intercept {
+		@late status 499
+		handle_response @late {
+			import late
+		}
+		@refused {
+			status 4xx 5xx
+			header !Content-Type
+		}
+		handle_response @refused {
+			header Content-Type application/problem+json
+			respond `{"type":"about:blank","title":"The request was refused","status":{resp.status_code}}` {resp.status_code}
+		}
+	}
+	# No proxy here waits for PHP with a timeout, so these too mean a late body.
+	handle_errors 499 504 {
+		import late
+	}
+	handle_errors {
+		header {
+			-Server
+			Content-Type application/problem+json
+		}
+		respond `{"type":"about:blank","title":"{err.status_text}","status":{err.status_code}}`
+	}
+}
+
+(late) {
+	header {
+		-Server
+		Content-Type application/problem+json
+	}
+	respond `{"type":"about:blank","title":"Request Timeout","status":408}` 408
+}
+
+# For the proxies: PHP sees the same address and X-Forwarded headers as without them.
+(same_client) {
+	trusted_proxies 0.0.0.0/0 ::/0
+	header_up X-Peer {remote_host}
+}
+
+(php) {
+	root * public
+	rewrite * /index.php
+	php {
+		{block}
+	}
+}
+
+:{$PORT:8080} {
+	header {
+		-Server
+		-Via
+	}
+
+	# Answered here and not in PHP: the process is alive also when every thread is busy. /readyz goes through PHP.
+	handle /healthz {
+		header Content-Type application/json
+		respond `{"status":"ok"}`
+	}
+
+	@without_body {
+		header !Content-Length
+		header !Transfer-Encoding
+	}
+	handle @without_body {
+		import php
+	}
+
+	# PHP holds a thread while it reads a body, so a few slow clients would take them all. Caddy therefore collects the
+	# whole body in memory first and then asks PHP through a socket. A body below 10 kB takes less memory than its
+	# connection, so these are not counted.
+	@small_body header_regexp Content-Length ^\d{1,4}$
+	handle @small_body {
+		reverse_proxy unix//tmp/php-{$PORT:8080}.sock {
+			request_buffers 10kB
+			import same_client
+		}
+	}
+
+	# Larger bodies could fill the memory, so only 16 are collected at a time; the next one gets 503. A proxy starts to
+	# count when it has the body, so this one does not collect but passes on to one that does.
+	handle {
+		request_body {
+			max_size 1MiB
+		}
+		reverse_proxy unix//tmp/body-{$PORT:8080}.sock {
+			unhealthy_request_count 16
+			import same_client
+		}
+	}
+
+	import problem
+}
+
+http:// {
+	bind unix//tmp/body-{$PORT:8080}.sock
+	reverse_proxy unix//tmp/php-{$PORT:8080}.sock {
+		request_buffers 2MiB
+	}
+	import problem
+}
+
+http:// {
+	bind unix//tmp/php-{$PORT:8080}.sock
+	import php {
+		env REMOTE_ADDR {header.X-Peer}
+	}
+	import problem
+}
