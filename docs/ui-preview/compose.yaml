@@ -1,0 +1,33 @@
+# The clickable design of ECM-36 for the owner, and own names for the services of tests/compose.yaml, so that nothing of the
+# shared stack `ecm-dev` is touched. Commands are in RESULTS.md of this folder.
+name: ui-ecm36
+
+services:
+  preview:
+    build: ..
+    image: ui-ecm36/site
+    user: "10001:10001"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    environment:
+      APP_ENV: dev # the design pages do not exist in production
+      SELLER_HOST: 100.73.139.102 # what a browser sends as the name; the port is not part of it
+      ADMIN_HOST: admin.ecm.test
+      DATABASE_URL_FILE: /database-url # names no database: the design needs none
+      OTEL_SERVICE_NAME: seller
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://127.0.0.1:9
+    volumes: ["./browser/database-url:/database-url:ro"]
+    ports: ["100.73.139.102:3011:8080"]
+    networks: [preview]
+    mem_limit: 256m
+    restart: unless-stopped
+
+  seller-test-php: {image: ui-ecm36/php}
+  seller-test-site: {image: ui-ecm36/site}
+  seller-test-design: {image: ui-ecm36/site}
+
+networks:
+  preview: {}
+  seller-test: {name: ui-ecm36-test}

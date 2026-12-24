@@ -12,20 +12,44 @@
   --color-muted: #67525f;
   --color-brand: #a8145a; /* lotus pink */
   --color-brand-dark: #7d0d42;
+  --color-on-brand: #ffffff;
   --color-good: #17693f;
   --color-good-soft: #e5f4eb;
   --color-warn: #7a4a00;
   --color-warn-soft: #fff1d6;
+  --color-bad: #b3261e; /* only for errors */
+  --color-bad-soft: #fdecea;
+  --color-field: #8c7784; /* the border of a field, 3:1 on white and on soft */
+
+  /* The names that components of shadcn/ui use, each one of ours. Its `muted` is a background and ours is a text colour,
+     so a copied component writes `accent` for `muted`; `muted-foreground` is as there. */
+  --color-background: var(--color-page);
+  --color-foreground: var(--color-ink);
+  --color-popover: var(--color-page);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-brand);
+  --color-primary-foreground: var(--color-on-brand);
+  --color-accent: var(--color-soft);
+  --color-accent-foreground: var(--color-ink);
+  --color-muted-foreground: var(--color-muted);
+  --color-destructive: var(--color-bad);
+  --color-border: var(--color-line);
+  --color-input: var(--color-field);
+  --color-ring: var(--color-brand);
 
   --font-*: initial;
   --font-sans: -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Liberation Sans', Arial, sans-serif;
 
   /* Vietnamese stacks marks above and below its letters, so lines need more room than in English. */
   --text-*: initial;
+  --text-tiny: 0.75rem; /* only badges and counters */
+  --text-tiny--line-height: 1.5;
   --text-small: 0.875rem;
   --text-small--line-height: 1.6;
   --text-body: 1rem;
   --text-body--line-height: 1.65;
+  --text-lead: 1.1875rem;
+  --text-lead--line-height: 1.6;
   --text-title: 1.375rem;
   --text-title--line-height: 1.4;
 
@@ -52,6 +76,12 @@
 @utility page-width {
   @apply mx-auto w-full max-w-page;
   padding-inline: max(--spacing(5), env(safe-area-inset-left));
+}
+
+/* The bar with the main action, within reach of the thumb and above the home indicator of a phone. */
+@utility bottom-bar {
+  @apply fixed inset-x-0 bottom-0 z-20 border-t border-line bg-page px-3 pt-3;
+  padding-bottom: max(--spacing(3), env(safe-area-inset-bottom));
 }
 
 @utility link {

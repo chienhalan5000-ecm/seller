@@ -53,6 +53,7 @@ The usual Laravel folders. What is special here:
     routes/seller.php, routes/admin.php  the pages of each site, only under its host name
     routes/api.php, routes/dev.php       on every host, without the prefix /api; dev.php only with APP_ENV=dev
     resources/js/seller.tsx, admin.tsx   the entry of each site; its pages are in resources/js/<site>/pages
+    resources/js/ui/                     components copied from shadcn/ui, only the parts in use
     resources/views/                     the HTML around the pages, and the error page
     tests/Feature/                       inside PHPUnit, each test in a transaction that is rolled back
     tests/Server/                        against the real server as its own process
@@ -81,6 +82,9 @@ reads a body, so Caddy collects each body before it asks PHP:
    without a line there fails a test.
 2. A route in `routes/<site>.php`, a controller that returns `Inertia::render('Name', [...])`, and
    `resources/js/<site>/pages/Name.tsx`. `ProductController` is the pattern. Link to other pages with `<Link>`.
+
+Below `/thiet-ke` are the product list and the product form as a clickable design with invented data (ECM-36). They exist only
+with `APP_ENV=dev`. Components, tokens, decisions and the preview: [docs/ui-preview/RESULTS.md](docs/ui-preview/RESULTS.md).
 
 Rules for pages:
 
