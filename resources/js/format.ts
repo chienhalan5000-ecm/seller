@@ -20,6 +20,18 @@ export function formatDateTime(moment: string): string {
   return dateTime.format(new Date(moment));
 }
 
+const day = new Intl.DateTimeFormat(LOCALE, {
+  weekday: 'long',
+  day: '2-digit',
+  month: '2-digit',
+  timeZone: 'Asia/Ho_Chi_Minh',
+});
+
+/** Thứ Ba, 29/12 */
+export function formatDay(moment: string): string {
+  return day.format(new Date(moment));
+}
+
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
 
 /** A search without accents and capitals: every word has to be the start of a word. `ao` finds `Áo`, but not `Dao`. */

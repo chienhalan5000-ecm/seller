@@ -83,8 +83,9 @@ reads a body, so Caddy collects each body before it asks PHP:
 2. A route in `routes/<site>.php`, a controller that returns `Inertia::render('Name', [...])`, and
    `resources/js/<site>/pages/Name.tsx`. `ProductController` is the pattern. Link to other pages with `<Link>`.
 
-Below `/thiet-ke` are the product list and the product form as a clickable design with invented data (ECM-36). They exist only
-with `APP_ENV=dev`. Components, tokens, decisions and the preview: [docs/ui-preview/RESULTS.md](docs/ui-preview/RESULTS.md).
+Below `/thiet-ke` are the products (ECM-36) and the orders (ECM-44, ECM-45) as a clickable design with invented data. They exist
+only with `APP_ENV=dev`. Components, tokens, decisions and the preview: [docs/ui-preview/RESULTS.md](docs/ui-preview/RESULTS.md),
+for the orders [docs/ui-preview/RESULTS-orders.md](docs/ui-preview/RESULTS-orders.md).
 
 Rules for pages:
 
