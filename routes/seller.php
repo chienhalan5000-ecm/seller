@@ -13,6 +13,7 @@ Route::get('san-pham/{id}', [ProductController::class, 'show']);
 if (app()->environment('dev')) {
     Route::get('thiet-ke/san-pham', [DesignController::class, 'index']);
     Route::get('thiet-ke/san-pham/them', [DesignController::class, 'form']);
-    // The orders of ECM-37. ECM-45 adds the page of one order.
+    // The orders of ECM-37.
     Route::get('thiet-ke/don-hang', [DesignOrderController::class, 'index']);
+    Route::get('thiet-ke/don-hang/{id}', [DesignOrderController::class, 'show']);
 }

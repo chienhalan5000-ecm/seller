@@ -55,6 +55,16 @@ class PagesTest extends TestCase
                 'orders.*.more', 'orders.*.pieces', 'orders.*.to_collect', 'orders.*.currency',
                 'now',
             ]],
+            // ECM-45. The only page with the full phone number and the address.
+            'seller.ecm.test/thiet-ke/don-hang/{id}' => [self::SELLER.'/thiet-ke/don-hang/ECM2612250001-1', 'OrderDetail', [
+                'order.id', 'order.status', 'order.urgency', 'order.deadline', 'order.cancelled_after',
+                'order.receiver.name', 'order.receiver.phone', 'order.receiver.address',
+                'order.amounts.goods', 'order.amounts.voucher', 'order.amounts.shipping', 'order.amounts.to_collect',
+                'order.amounts.commission', 'order.amounts.tax', 'order.amounts.expected',
+                'order.freight', 'order.note', 'order.events.*.at', 'order.events.*.text', 'order.changed_at',
+                'order.lines.*.name', 'order.lines.*.variant', 'order.lines.*.price', 'order.lines.*.quantity', 'order.lines.*.picture',
+                'order.currency',
+            ]],
             'admin.ecm.test/' => [self::ADMIN.'/', 'ReviewQueue', [
                 'products.*.id', 'products.*.name', 'products.*.shop_name', 'products.*.submitted_at',
             ]],

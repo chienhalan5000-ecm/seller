@@ -480,3 +480,124 @@ test('design: the orders with the keyboard only, and on a desktop', async () => 
   assert.deepEqual([violations, problems], [[], []]);
   await close();
 });
+
+test('design: a seller hands a parcel over to the carrier', async () => {
+  const { page, violations, problems, requests, close } = await open(phone);
+  const methods = new Set<string>();
+  page.on('request', (request) => methods.add(request.method()));
+  await page.goto(`${ORDERS}/ECM2612250001-1`);
+  await page.getByRole('heading', { name: 'Đơn ECM2612250001-1' }).waitFor();
+  report('design order', requests);
+  const text = (await page.locator('main').innerText()).replaceAll('\u00a0', ' ');
+  for (const part of [
+    'Hàng cần gói (3)',
+    '0900 000 123',
+    'Hãng thu khi giao\n480.000 ₫',
+    'Dự kiến\n452.500 ₫',
+    'Hạn Thứ Ba, 29/12',
+  ]) {
+    assert.ok(text.includes(part), `${part} is not in ${text}`);
+  }
+  await checkPage(page, 390);
+
+  const sheet = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Đã giao cho hãng' }).click();
+  await sheet.waitFor();
+  await page.waitForTimeout(300); // axe would measure the colours of a sheet that is still fading in
+  await checkPage(page, 390);
+  await sheet.getByRole('button', { name: 'Chưa giao' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  await until(() => page.evaluate(() => document.activeElement?.textContent), 'Đã giao cho hãng'); // back on the button
+
+  await page.getByRole('button', { name: 'Đã giao cho hãng' }).click();
+  await sheet.getByRole('button', { name: 'Đã giao cho hãng' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  await page.getByRole('status').getByText('Đã ghi nhận').waitFor();
+  assert.equal(await page.getByRole('button', { name: /Huỷ đơn|Đã giao cho hãng/ }).count(), 0);
+  // The buttons are gone, so the focus is on what the page says now.
+  await until(() => page.evaluate(() => document.activeElement?.textContent?.startsWith('Đang giao.')), true);
+  await checkPage(page, 390);
+
+  // The list knows it, without a new document.
+  await page.getByRole('link', { name: 'Về danh sách đơn' }).click();
+  await page.getByRole('tab', { name: 'Chờ giao hãng (9)' }).waitFor();
+  assert.equal(await page.getByRole('tab', { name: 'Đang giao (8)' }).getAttribute('aria-selected'), 'true');
+  await until(
+    () => page.getByRole('tabpanel').getByRole('listitem').first().getByRole('heading').innerText(),
+    'ECM2612250001-1',
+  );
+
+  assert.deepEqual([...methods], ['GET']); // nothing is sent
+  assert.deepEqual([violations, problems], [[], []]);
+  await close();
+});
+
+test('design: a seller cancels an order, but not without a reason', async () => {
+  const { page, violations, problems, close } = await open(phone);
+  await page.goto(ORDERS);
+  // The whole card opens the order.
+  await page
+    .getByRole('tabpanel')
+    .getByRole('listitem')
+    .first()
+    .click({ position: { x: 60, y: 90 } });
+  await page.getByRole('heading', { name: 'Các mốc' }).waitFor();
+  await page.getByText('Đã trễ hạn').waitFor();
+  await checkPage(page, 390);
+
+  await page.getByRole('button', { name: 'Huỷ đơn' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Huỷ đơn' });
+  await sheet.getByRole('button', { name: 'Huỷ đơn' }).click();
+  await sheet.getByText('Chọn lý do huỷ').waitFor();
+  await until(() => page.evaluate(() => document.activeElement?.getAttribute('type')), 'radio');
+  await page.waitForTimeout(300);
+  await checkPage(page, 390);
+
+  // On a low screen the reasons scroll, and the buttons stay.
+  await page.setViewportSize({ width: 390, height: 360 });
+  await sheet.getByLabel('Không gửi được tới địa chỉ này').check();
+  assert.ok(await sheet.getByRole('button', { name: 'Huỷ đơn' }).isVisible());
+  await page.setViewportSize(phone.viewport);
+  await sheet.getByLabel('Hết hàng').check();
+  await sheet.getByRole('button', { name: 'Huỷ đơn' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  await page.getByText('Shop huỷ: Hết hàng.').waitFor();
+  assert.equal(await page.getByRole('button', { name: /Huỷ đơn|Đã giao cho hãng/ }).count(), 0);
+  assert.equal(await page.evaluate(() => document.querySelectorAll('style').length), 0);
+  await checkPage(page, 390);
+
+  // A reload brings the invented data back.
+  await page.reload();
+  await page.getByRole('button', { name: 'Huỷ đơn' }).waitFor();
+  assert.deepEqual([violations, problems], [[], []]);
+  await close();
+});
+
+test('design: a sheet that does not load says so', async () => {
+  const { page, violations, close } = await open(phone);
+  await page.goto(`${ORDERS}/ECM2612250001-1`);
+  await page.getByRole('button', { name: 'Huỷ đơn' }).waitFor();
+  await page.route('**/build/assets/**', (route) => route.abort());
+  await page.getByRole('button', { name: 'Huỷ đơn' }).click();
+  await page.getByRole('status').getByText('Chưa mở được').waitFor();
+  assert.deepEqual(violations, []);
+  await close();
+});
+
+test('design: an order in every state, on a phone and on a desktop', async () => {
+  for (const options of [phone, { viewport: { width: 1280, height: 800 } }]) {
+    const { page, violations, problems, close } = await open(options);
+    for (const tab of ['waiting', 'shipping', 'delivered', 'failed', 'cancelled']) {
+      await page.goto(`${ORDERS}?tab=${tab}`);
+      await page.getByRole('link', { name: 'Xem đơn' }).first().click();
+      await page.getByRole('heading', { name: 'Các mốc' }).waitFor();
+      assert.equal(
+        await page.getByRole('button', { name: /Huỷ đơn|Đã giao cho hãng/ }).count(),
+        tab === 'waiting' ? 2 : 0,
+      );
+      await checkPage(page, options.viewport.width);
+    }
+    assert.deepEqual([violations, problems], [[], []]);
+    await close();
+  }
+});

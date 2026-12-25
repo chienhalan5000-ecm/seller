@@ -37,6 +37,25 @@ class DesignOrderController
         ]);
     }
 
+    public function show(string $id): Response
+    {
+        // Only the orders of this shop, so one of another shop is not found.
+        $order = $this->orders->all()->firstWhere('id', $id) ?? abort(404);
+
+        return Inertia::render('OrderDetail', [
+            'order' => [
+                ...Arr::only($order, [
+                    'id', 'status', 'urgency', 'deadline', 'cancelled_after', 'receiver', 'amounts', 'freight', 'note', 'events', 'changed_at',
+                ]),
+                'lines' => array_map(fn (array $line) => [
+                    ...Arr::only($line, ['name', 'variant', 'price', 'quantity']),
+                    'picture' => self::picture($line['picture']),
+                ], $order['lines']),
+                'currency' => 'VND',
+            ],
+        ]);
+    }
+
     private static function picture(string $name): string
     {
         return Vite::asset("resources/images/{$name}.svg");

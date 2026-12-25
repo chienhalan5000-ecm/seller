@@ -133,6 +133,31 @@ class DesignOrdersTest extends TestCase
         }
     }
 
+    public function test_an_order_shows_its_amounts_and_the_full_phone_number(): void
+    {
+        $order = $this->get(self::LIST.'/ECM2612250001-1')->assertOk()->viewData('page')['props']['order'];
+
+        $this->assertSame(['name' => 'Trần Minh Anh', 'phone' => '0900 000 123'], array_slice($order['receiver'], 0, 2));
+        $this->assertSame([480_000, 452_500, null], [$order['amounts']['to_collect'], $order['amounts']['expected'], $order['freight']]);
+        $this->assertCount(2, $order['lines']);
+
+        // Section 4.6: 30.000 there and 15.000 back, of which the shop pays 40.000.
+        foreach (app(DesignOrders::class)->all()->where('status', 'failed') as $failed) {
+            $shipping = $failed['amounts']['shipping'];
+            $this->assertSame($shipping === 25_000 ? 37_500 : 40_000, $failed['freight']);
+        }
+    }
+
+    public function test_an_order_of_another_shop_does_not_exist(): void
+    {
+        $this->assertSame('Gốm Mộc Lam', (new DesignOrders)->example()[1]['shop']);
+
+        foreach (['ECM2612250001-2', 'ECM2612250001', 'ECM2612250001-3', 'x'] as $id) {
+            $this->get(self::LIST."/{$id}")->assertNotFound()->assertDontSee('Trần Minh Anh');
+        }
+        $this->assertNull(app(DesignOrders::class)->all()->firstWhere('id', 'ECM2612250001-2'));
+    }
+
     public function test_a_shop_without_orders(): void
     {
         $this->assertCount(0, $this->get(self::LIST.'?shop=moi')->assertOk()->viewData('page')['props']['orders']);
