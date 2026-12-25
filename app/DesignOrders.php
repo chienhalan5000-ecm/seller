@@ -72,6 +72,12 @@ class DesignOrders
         return $waiting->sortBy(['deadline', 'changed_at'])->concat($rest->sortByDesc('changed_at'))->values();
     }
 
+    /** @return array{name: string, waiting: int} what the menu of every page shows; a new shop has no orders */
+    public function shop(bool $new = false): array
+    {
+        return ['name' => self::SHOP, 'waiting' => $new ? 0 : $this->all()->where('status', 'waiting')->count()];
+    }
+
     /** @return list<Order> the two parcels of one order, the second one from another shop */
     public function example(): array
     {

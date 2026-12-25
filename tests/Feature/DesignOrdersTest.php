@@ -163,6 +163,22 @@ class DesignOrdersTest extends TestCase
         $this->assertCount(0, $this->get(self::LIST.'?shop=moi')->assertOk()->viewData('page')['props']['orders']);
     }
 
+    /** ECM-50: the menu is on every page, so each one gets the same name and number. */
+    public function test_every_page_names_the_shop_and_counts_the_orders_that_wait(): void
+    {
+        $waiting = app(DesignOrders::class)->all()->where('status', 'waiting')->count();
+        $this->assertGreaterThan(0, $waiting);
+        $products = 'http://seller.ecm.test/thiet-ke/san-pham';
+
+        foreach ([self::LIST, self::LIST.'/ECM2612250001-1', $products, "{$products}/them"] as $url) {
+            $shop = $this->get($url)->assertOk()->viewData('page')['props']['shop'];
+            $this->assertSame(['name' => 'Nhà May An Nhiên', 'waiting' => $waiting], $shop, $url);
+        }
+        foreach ([self::LIST, $products] as $url) {
+            $this->assertSame(0, $this->get("{$url}?shop=moi")->viewData('page')['props']['shop']['waiting'], $url);
+        }
+    }
+
     private function vietnam(string $moment): CarbonImmutable
     {
         return CarbonImmutable::parse($moment, 'Asia/Ho_Chi_Minh');

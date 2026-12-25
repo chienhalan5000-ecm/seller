@@ -59,6 +59,9 @@ export function act(order: Changing, action: Action, reason?: string) {
   }
 }
 
+/** The number for the menu: every change takes one order away from those that wait. */
+export const stillWaiting = (sent: number) => Math.max(0, sent - changes.size);
+
 export function current<T extends Changing>(order: T): T {
   const change = changes.get(order.id);
   if (!change) return order;

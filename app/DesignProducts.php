@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Vite;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -102,6 +103,8 @@ class DesignProducts
      */
     public function categories(): array
     {
+        $pictures = array_column(self::KINDS, 1, 0);
+
         return array_map(fn (array $category) => [
             'id' => $category[0],
             'name' => $category[1],
@@ -112,7 +115,12 @@ class DesignProducts
                 'options' => array_map(fn (string $name) => ['name' => $name], $attribute[3]),
             ], self::ATTRIBUTES[$category[2]]),
             'children' => array_map(
-                fn (string $id, string $name) => ['id' => $id, 'name' => $name],
+                fn (string $id, string $name) => [
+                    'id' => $id,
+                    'name' => $name,
+                    // The one its products have, for the preview. Not every category has a product.
+                    'picture' => isset($pictures[$id]) ? Vite::asset("resources/images/{$pictures[$id]}.svg") : null,
+                ],
                 array_keys($category[3]),
                 array_values($category[3]),
             ),

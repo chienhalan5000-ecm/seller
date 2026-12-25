@@ -85,12 +85,15 @@ reads a body, so Caddy collects each body before it asks PHP:
 
 Below `/thiet-ke` are the products (ECM-36) and the orders (ECM-44, ECM-45) as a clickable design with invented data. They exist
 only with `APP_ENV=dev`. Components, tokens, decisions and the preview: [docs/ui-preview/RESULTS.md](docs/ui-preview/RESULTS.md),
-for the orders [docs/ui-preview/RESULTS-orders.md](docs/ui-preview/RESULTS-orders.md).
+for the orders [docs/ui-preview/RESULTS-orders.md](docs/ui-preview/RESULTS-orders.md),
+for the desktop layout [docs/ui-preview/RESULTS-desktop.md](docs/ui-preview/RESULTS-desktop.md).
 
 Rules for pages:
 
 - **Props are public.** Everybody can read them in the browser, also what the page does not show. List each field with
   `only(...)` and never pass a model, a relation or `toArray()`. The same goes for a prop shared with all pages.
+- **One markup for a phone and a desktop.** A list is a `<table>`; below 1024 px CSS makes cards of its rows and
+  `useTable()` in `resources/js/seller/table.ts` gives them the roles of a list.
 - **No inline code.** The policy in `Caddyfile` allows only files from this host. These do not work, and must not be made to
   work with `unsafe-inline`: `<style>`, a `style` attribute in HTML, `<script>` with code, `onclick`, `Vite::prefetch()`,
   files or images of another host. `style={{...}}` of React does work. Never use `dangerouslySetInnerHTML`.

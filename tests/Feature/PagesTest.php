@@ -39,13 +39,15 @@ class PagesTest extends TestCase
                 'products.*.id', 'products.*.name', 'products.*.picture', 'products.*.price_from', 'products.*.price_to',
                 'products.*.currency', 'products.*.variants', 'products.*.status', 'products.*.reason', 'products.*.complete',
                 'products.*.changed_at',
+                'shop.name', 'shop.waiting',
             ]],
             'seller.ecm.test/thiet-ke/san-pham/them' => [self::SELLER.'/thiet-ke/san-pham/them', 'ProductForm', [
                 'categories.*.id', 'categories.*.name',
                 'categories.*.attributes.*.id', 'categories.*.attributes.*.name', 'categories.*.attributes.*.required',
                 'categories.*.attributes.*.options.*.name',
-                'categories.*.children.*.id', 'categories.*.children.*.name',
+                'categories.*.children.*.id', 'categories.*.children.*.name', 'categories.*.children.*.picture',
                 'product',
+                'shop.name', 'shop.waiting',
             ]],
             // The design of ECM-44, only with APP_ENV=dev.
             'seller.ecm.test/thiet-ke/don-hang' => [self::SELLER.'/thiet-ke/don-hang', 'OrderList', [
@@ -54,6 +56,7 @@ class PagesTest extends TestCase
                 'orders.*.item.name', 'orders.*.item.variant', 'orders.*.item.quantity', 'orders.*.item.picture',
                 'orders.*.more', 'orders.*.pieces', 'orders.*.to_collect', 'orders.*.currency',
                 'now',
+                'shop.name', 'shop.waiting',
             ]],
             // ECM-45. The only page with the full phone number and the address.
             'seller.ecm.test/thiet-ke/don-hang/{id}' => [self::SELLER.'/thiet-ke/don-hang/ECM2612250001-1', 'OrderDetail', [
@@ -64,6 +67,7 @@ class PagesTest extends TestCase
                 'order.freight', 'order.note', 'order.events.*.at', 'order.events.*.text', 'order.changed_at',
                 'order.lines.*.name', 'order.lines.*.variant', 'order.lines.*.price', 'order.lines.*.quantity', 'order.lines.*.picture',
                 'order.currency',
+                'shop.name', 'shop.waiting',
             ]],
             'admin.ecm.test/' => [self::ADMIN.'/', 'ReviewQueue', [
                 'products.*.id', 'products.*.name', 'products.*.shop_name', 'products.*.submitted_at',

@@ -34,6 +34,7 @@ class DesignOrderController
                 'currency' => 'VND',
             ]),
             'now' => DesignOrders::NOW,
+            'shop' => $this->orders->shop($newShop),
         ]);
     }
 
@@ -53,6 +54,7 @@ class DesignOrderController
                 ], $order['lines']),
                 'currency' => 'VND',
             ],
+            'shop' => $this->orders->shop(),
         ]);
     }
 

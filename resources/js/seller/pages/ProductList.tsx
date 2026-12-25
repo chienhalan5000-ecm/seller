@@ -18,6 +18,14 @@ const emptyTexts: Record<State, string> = {
   removed: 'Không có sản phẩm nào bị sàn gỡ.',
 };
 
+const columns = [
+  { name: 'Sản phẩm' },
+  { name: 'Giá', className: 'w-44 text-right' },
+  { name: 'Trạng thái', className: 'w-28' },
+  { name: 'Sửa lần cuối', className: 'w-28' },
+  { name: 'Thao tác', className: 'w-56 text-right' },
+];
+
 /** The design of ECM-36. The products are invented, and what happens to them here is gone after a reload. */
 export default function ProductList({ products: sent }: { products: Product[] }) {
   const [products, setProducts] = useState(sent);
@@ -71,6 +79,7 @@ export default function ProductList({ products: sent }: { products: Product[] })
             <Plus aria-hidden="true" /> Thêm sản phẩm
           </Link>
         }
+        columns={() => columns}
         empty={{ icon: PackageOpen, texts: emptyTexts, noun: 'sản phẩm' }}
       >
         {(product) => (

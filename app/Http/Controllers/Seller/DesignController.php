@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Seller;
 
+use App\DesignOrders;
 use App\DesignProducts;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -12,7 +13,7 @@ use Inertia\Response;
 /** The design of the product screens, see routes/seller.php. Nothing is stored. */
 class DesignController
 {
-    public function __construct(private readonly DesignProducts $products) {}
+    public function __construct(private readonly DesignProducts $products, private readonly DesignOrders $orders) {}
 
     public function index(Request $request): Response
     {
@@ -36,6 +37,7 @@ class DesignController
                     'changed_at' => $product['changed_at'],
                 ];
             }),
+            'shop' => $this->orders->shop($newShop),
         ]);
     }
 
@@ -49,6 +51,7 @@ class DesignController
             'product' => $product === null ? null : Arr::only($product, [
                 'id', 'name', 'category_id', 'description', 'attributes', 'groups', 'prices', 'status', 'reason',
             ]),
+            'shop' => $this->orders->shop(),
         ]);
     }
 }
