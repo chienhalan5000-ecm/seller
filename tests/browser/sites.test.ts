@@ -224,7 +224,7 @@ test('design: a seller looks through the products by state, sends one and delete
 
   // Without accents, and the counts of all states follow.
   await page.getByRole('searchbox').fill('ao thun');
-  await page.waitForFunction(() => document.querySelectorAll('[role=tabpanel] > ul > li').length < 34);
+  await page.waitForFunction(() => document.querySelectorAll('[role=tabpanel] [role=listitem]').length < 34);
   for (const name of await cards.getByRole('heading').allTextContents()) assert.match(name, /^Áo thun/);
   await page.getByRole('searchbox').fill('không có tên này');
   await page.getByRole('button', { name: 'Xoá tìm kiếm' }).click();
@@ -601,3 +601,320 @@ test('design: an order in every state, on a phone and on a desktop', async () =>
     await close();
   }
 });
+
+// The desktop layout of ECM-50, from 1024 px.
+const wide = (width: number, height: number) => ({ viewport: { width, height } });
+const EXAMPLE = `${ORDERS}/ECM2612250001-1`;
+const clean = (text: string) => text.replaceAll('\u00a0', ' ').replace(/\s+/g, ' ').trim();
+
+/** What `checkPage` finds, and an id that is used twice: labels and errors would point to the wrong element. */
+async function checkDesktop(page: Page) {
+  await checkPage(page, page.viewportSize()!.width);
+  const ids = await page.evaluate(() => Array.from(document.querySelectorAll('[id]'), ({ id }) => id));
+  assert.deepEqual(
+    ids.filter((id, i) => ids.indexOf(id) !== i),
+    [],
+  );
+}
+
+/** The accessible names that the next presses of Tab reach. */
+async function tabStops(page: Page, count: number) {
+  const names: string[] = [];
+  for (let i = 0; i < count; i++) {
+    await page.keyboard.press('Tab');
+    names.push(clean((await page.locator(':focus').ariaSnapshot()).split('\n')[0]!));
+  }
+  return names;
+}
+
+test('desktop: the menu leads to both lists, says where one is, and counts the orders that wait', async () => {
+  const { page, violations, problems, requests, close } = await open(wide(1280, 800));
+  const menu = page.getByRole('navigation', { name: 'Kênh người bán' });
+  const entry = (name: string) => menu.getByRole('link', { name });
+  for (const [address, name, current] of [
+    [DESIGN, 'Sản phẩm', 'page'],
+    [`${DESIGN}/them`, 'Sản phẩm', 'true'],
+    [ORDERS, 'Đơn hàng', 'page'],
+    [EXAMPLE, 'Đơn hàng', 'true'],
+  ] as const) {
+    await page.goto(address);
+    await menu.getByText('Nhà May An Nhiên').waitFor();
+    assert.equal(await menu.getByRole('link').count(), 2); // none for a page that does not exist
+    assert.equal(await entry(name).getAttribute('aria-current'), current, address);
+    assert.equal(await menu.locator('[aria-current]').count(), 1);
+    await entry('Đơn hàng 10 đơn chờ giao hãng').waitFor();
+  }
+  const documents = requests.filter(({ type }) => type === 'Document').length;
+  await entry('Sản phẩm').click();
+  await page.getByRole('heading', { name: 'Sản phẩm', exact: true }).waitFor();
+  await entry('Đơn hàng').click();
+  await page.getByRole('heading', { name: 'Đơn hàng', exact: true }).waitFor();
+  assert.equal(requests.filter(({ type }) => type === 'Document').length, documents);
+  assert.equal(await menu.getByRole('link').count(), 2);
+
+  await page.goto(`${ORDERS}?shop=moi`);
+  await entry('Đơn hàng').waitFor();
+  assert.equal(clean(await entry('Đơn hàng').innerText()), 'Đơn hàng');
+  assert.deepEqual([violations, problems], [[], []]);
+  await close();
+});
+
+test('desktop: both lists are tables with headings', async () => {
+  const { page, violations, problems, close } = await open(wide(1440, 900));
+  const headings = async () => (await page.getByRole('columnheader').allInnerTexts()).map(clean);
+  const rows = page.getByRole('row').filter({ has: page.getByRole('cell') });
+  /** Rows that are on the screen from top to bottom, without scrolling. */
+  const visible = () =>
+    rows.evaluateAll((all) => all.filter((row) => row.getBoundingClientRect().bottom <= window.innerHeight).length);
+
+  await page.goto(DESIGN);
+  await page.getByRole('table', { name: 'Sản phẩm: Đang bán' }).waitFor();
+  assert.deepEqual(await headings(), ['Sản phẩm', 'Giá', 'Trạng thái', 'Sửa lần cuối', 'Thao tác']);
+  assert.equal(await rows.count(), 34);
+  assert.ok((await visible()) >= 9, `${await visible()} products are visible`);
+  assert.equal(await page.getByRole('rowheader').count(), 34);
+
+  await page.getByRole('tab', { name: 'Bị từ chối (8)' }).click();
+  await until(() => rows.count(), 8);
+  const names = await page.getByRole('rowheader').allInnerTexts();
+  assert.equal(names.filter((text) => text.includes('Lý do từ chối:')).length, 8); // under the name
+
+  await page.goto(ORDERS);
+  await page.getByRole('table', { name: 'Đơn hàng: Chờ giao hãng' }).waitFor();
+  assert.deepEqual(await headings(), ['Mã đơn', 'Hàng', 'Người nhận', 'Thu hộ', 'Hạn giao hãng', 'Thao tác']);
+  assert.equal(await rows.count(), 10);
+  const cells = (row: number) => rows.nth(row).getByRole('cell').allInnerTexts();
+  assert.match(clean((await cells(0))[3]!), /^Đã trễ hạn Thứ Tư, 23\/12\. Đơn tự huỷ khi hết Thứ Sáu, 25\/12\.$/);
+  assert.match(clean((await cells(2))[3]!), /^Sắp trễ\. Giao cho hãng trong hôm nay/);
+  const example = rows.filter({ hasText: 'ECM2612250001-1' });
+  const [, receiver, amount] = await example.getByRole('cell').allInnerTexts();
+  assert.deepEqual([clean(receiver!), clean(amount!)], ['Trần Minh Anh 09xx xxx 123', '480.000 ₫']);
+
+  await page.getByRole('tab', { name: 'Đã huỷ (5)' }).click();
+  await until(async () => (await headings())[4], 'Tình trạng');
+  await page.getByRole('searchbox').fill('khong co');
+  await page.getByRole('button', { name: 'Xoá tìm kiếm' }).waitFor();
+  assert.equal(await page.getByRole('table').count(), 0);
+  assert.deepEqual([violations, problems], [[], []]);
+  await close();
+});
+
+test('desktop: the sections of the form can be reached, and say where something is missing', async () => {
+  const { page, violations, problems, close } = await open(wide(1280, 800));
+  await page.goto(DESIGN);
+  await page.getByRole('link', { name: 'Thêm sản phẩm' }).click();
+  const sections = page.getByRole('navigation', { name: 'Các phần của sản phẩm' });
+  await sections.waitFor();
+  assert.equal(await sections.getByText('chỗ cần sửa').count(), 0);
+  await page.getByLabel('Tên sản phẩm').fill('Áo thun nữ cổ tròn');
+
+  await sections.getByRole('link', { name: 'Phân loại và giá' }).click();
+  const prices = page.locator('section', { has: page.getByRole('heading', { name: 'Phân loại và giá' }) });
+  await until(() => prices.evaluate((section) => section === document.activeElement), true);
+  const { y, height } = (await prices.boundingBox())!;
+  assert.ok(y > 50 && y + Math.min(height, 200) < 730, `the section is at ${y}`); // between the header and the buttons
+  assert.equal(await page.getByLabel('Tên sản phẩm').inputValue(), 'Áo thun nữ cổ tròn');
+
+  await page.getByRole('button', { name: 'Gửi duyệt' }).click();
+  await sections.getByRole('link', { name: 'Thông tin cơ bản 2 chỗ cần sửa' }).waitFor();
+  await sections.getByRole('link', { name: 'Phân loại và giá 1 chỗ cần sửa' }).waitFor();
+  assert.equal(clean(await sections.getByRole('link', { name: 'Thuộc tính' }).innerText()), 'Thuộc tính');
+  await checkDesktop(page);
+  await page.getByLabel('Giá bán').fill('150000');
+  await until(() => sections.getByText('chỗ cần sửa').count(), 1);
+
+  // Save and send are in view, wherever one is.
+  for (const top of [0, 10_000]) {
+    await page.evaluate((to) => window.scrollTo(0, to), top);
+    for (const name of ['Lưu nháp', 'Gửi duyệt']) {
+      const box = (await page.getByRole('button', { name }).boundingBox())!;
+      assert.ok(box.y >= 0 && box.y + box.height <= 800, name);
+    }
+  }
+  // The jump is no step of the history: Inertia would open the page again and drop what was typed.
+  await page.goBack();
+  await page.getByRole('heading', { name: 'Sản phẩm', exact: true }).waitFor();
+  assert.deepEqual([violations, problems], [[], []]);
+  await close();
+});
+
+test('desktop: the preview follows the input, and one price goes to every row of the table', async () => {
+  const { page, violations, problems, close } = await open(wide(1280, 800));
+  await page.goto(`${DESIGN}/them`);
+  const preview = page.getByRole('region', { name: 'Người mua nhìn thấy' });
+  const shown = async () => clean(await preview.innerText());
+  assert.match(await shown(), /Tên sản phẩm Chưa có giá/);
+  assert.equal(await preview.locator('img').count(), 0);
+
+  await page.getByLabel('Tên sản phẩm').fill('Quần jean nam ống đứng');
+  await page.getByRole('button', { name: 'Ngành hàng' }).click();
+  await page.getByRole('dialog').getByRole('searchbox').fill('quan jean');
+  await page.getByRole('dialog').getByRole('button', { name: 'Quần jean nam' }).click();
+  await page.getByLabel('Giá bán').fill('150000');
+  assert.match(await shown(), /Quần jean nam ống đứng 150\.000 ₫/);
+  assert.match((await preview.locator('img').getAttribute('src')) ?? '', /\/build\/assets\/quan-/);
+
+  await page.getByRole('button', { name: 'Thêm phân loại' }).click();
+  const group = (number: number) => page.getByRole('group', { name: `Nhóm phân loại ${number}` });
+  const fill = async (number: number, name: string, values: string[]) => {
+    await group(number).getByLabel('Tên nhóm').fill(name);
+    for (const value of values) {
+      await group(number).getByLabel('Giá trị').fill(value);
+      await group(number).getByLabel('Giá trị').press('Enter');
+    }
+  };
+  await fill(1, 'Màu sắc', ['Đen', 'Trắng']);
+  await page.getByRole('button', { name: 'Thêm nhóm phân loại 2' }).click();
+  await fill(2, 'Kích cỡ', ['M', 'L', 'XL']);
+
+  const table = page.getByRole('table', { name: 'Giá từng phân loại' });
+  assert.deepEqual((await table.getByRole('columnheader').allInnerTexts()).map(clean), ['Màu sắc', 'Kích cỡ', 'Giá']);
+  assert.equal(await table.getByRole('row').count(), 1 + 6);
+  assert.equal(await table.getByRole('rowheader', { name: 'Đen' }).getAttribute('rowspan'), '3');
+  const all = page.getByLabel('Áp dụng một giá cho tất cả');
+  assert.ok((await all.boundingBox())!.y < (await table.boundingBox())!.y); // above the table
+  await all.fill('189000');
+  await page.getByRole('button', { name: 'Áp dụng' }).click();
+  for (const field of await table.getByRole('textbox').all()) assert.equal(await field.inputValue(), '189.000');
+  assert.match(await shown(), /ống đứng 189\.000 ₫/);
+  await page.getByLabel('Giá Trắng, XL').fill('219000');
+  assert.match(await shown(), /ống đứng từ 189\.000 ₫/);
+  await checkDesktop(page);
+  assert.deepEqual([violations, problems], [[], []]);
+  await close();
+});
+
+test('desktop: an order shows its state and what can be done at the top, and the menu counts on', async () => {
+  const { page, violations, problems, close } = await open(wide(1280, 800));
+  const buttons = page.getByRole('button', { name: /Huỷ đơn|Đã giao cho hãng/ });
+  for (const [tab, name] of [
+    ['shipping', 'Đang giao.'],
+    ['delivered', 'Đã giao.'],
+    ['failed', 'Giao không thành.'],
+    ['cancelled', 'Đã huỷ.'],
+  ]) {
+    await page.goto(`${ORDERS}?tab=${tab}`);
+    await page
+      .getByRole('link', { name: /^Xem đơn/ })
+      .first()
+      .click();
+    await page.getByText(name!, { exact: true }).waitFor();
+    assert.equal(await buttons.count(), 0, tab);
+  }
+
+  await page.goto(EXAMPLE);
+  const goods = page.getByRole('table', { name: 'Hàng cần gói' });
+  assert.deepEqual((await goods.getByRole('columnheader').allInnerTexts()).map(clean), [
+    'Sản phẩm',
+    'Phân loại',
+    'Đơn giá',
+    'Số lượng',
+    'Thành tiền',
+  ]);
+  assert.deepEqual((await goods.getByRole('row').nth(1).getByRole('cell').allInnerTexts()).map(clean), [
+    'Trắng, M',
+    '150.000 ₫',
+    'x2',
+    '300.000 ₫',
+  ]);
+  // The points of time stand next to each other.
+  const tops = await page
+    .locator('section', { has: page.getByRole('heading', { name: 'Các mốc' }) })
+    .getByRole('listitem')
+    .evaluateAll((steps) => steps.map((step) => step.getBoundingClientRect().top));
+  assert.equal(tops.length, 3);
+  assert.equal(new Set(tops).size, 1);
+
+  assert.equal(await buttons.count(), 2);
+  await page.setViewportSize({ width: 1280, height: 500 });
+  for (const top of [0, 10_000]) {
+    await page.evaluate((to) => window.scrollTo(0, to), top);
+    for (const part of [...(await buttons.all()), page.getByText('Chờ giao hãng.', { exact: true })]) {
+      const { y } = (await part.boundingBox())!;
+      assert.ok(y >= 0 && y < 130, `${y}`);
+    }
+  }
+  const waiting = page.getByRole('navigation', { name: 'Kênh người bán' }).getByRole('link', { name: 'Đơn hàng' });
+  assert.equal(clean(await waiting.innerText()), 'Đơn hàng 10 đơn chờ giao hãng');
+  await page.getByRole('button', { name: 'Đã giao cho hãng' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Đã giao cho hãng' }).click();
+  await page.getByText('Đang giao.', { exact: true }).waitFor();
+  await until(() => buttons.count(), 0);
+  assert.equal(clean(await waiting.innerText()), 'Đơn hàng 9 đơn chờ giao hãng');
+  await waiting.click();
+  await page.getByRole('tab', { name: 'Chờ giao hãng (9)' }).waitFor();
+  assert.deepEqual([violations, problems], [[], []]);
+  await close();
+});
+
+test('desktop: Tab goes through a page as the eye does', async () => {
+  const { page, violations, problems, close } = await open(wide(1280, 800));
+  const menu = ['link "Sản phẩm"', 'link "Đơn hàng 10 đơn chờ giao hãng"'];
+  const stops = async (address: string, count: number) => {
+    await page.goto(address);
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    return (await tabStops(page, count)).map((text) => /^- (\w+ "[^"]*")/.exec(text)?.[1] ?? text);
+  };
+  assert.deepEqual(await stops(ORDERS, 6), [
+    ...menu,
+    'searchbox "Tìm đơn theo mã đơn hoặc tên người nhận"',
+    'tab "Chờ giao hãng (10)"',
+    'tabpanel "Chờ giao hãng (10)"',
+    'link "Xem đơn ECM2612210202-1"',
+  ]);
+  assert.deepEqual((await stops(DESIGN, 6)).slice(2, 5), [
+    'searchbox "Tìm sản phẩm theo tên"',
+    'link "Thêm sản phẩm"',
+    'tab "Đang bán (34)"',
+  ]);
+  assert.deepEqual(await stops(EXAMPLE, 6), [
+    ...menu,
+    'link "Về danh sách đơn"',
+    'button "Huỷ đơn"',
+    'button "Đã giao cho hãng"',
+    'link "0900 000 123"',
+  ]);
+  assert.deepEqual(await stops(`${DESIGN}/them`, 8), [
+    ...menu,
+    'link "Về danh sách sản phẩm"',
+    'link "Thông tin cơ bản"',
+    'link "Thuộc tính"',
+    'link "Phân loại và giá"',
+    'textbox "Tên sản phẩm (bắt buộc)"',
+    'button "Ngành hàng (bắt buộc) Chọn ngành hàng"',
+  ]);
+  assert.deepEqual([violations, problems], [[], []]);
+  await close();
+});
+
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+  [1920, 1080],
+] as const) {
+  test(`desktop: every page at ${width} pixels fits and has no finding`, async () => {
+    const { page, violations, problems, close } = await open(wide(width, height));
+    for (const address of [
+      ...['', '?tab=draft', '?tab=rejected', '?shop=moi', '/them', '/them?id=1000', '/them?id=1016'].map(
+        (path) => DESIGN + path,
+      ),
+      ...['', '?tab=shipping', '?tab=failed', '?shop=moi', '/ECM2612250001-1'].map((path) => ORDERS + path),
+    ]) {
+      await page.goto(address);
+      await page.getByRole('heading', { level: 1 }).waitFor();
+      await checkDesktop(page);
+    }
+    for (const tab of ['waiting', 'failed', 'cancelled']) {
+      await page.goto(`${ORDERS}?tab=${tab}`);
+      await page
+        .getByRole('link', { name: /^Xem đơn/ })
+        .first()
+        .click();
+      await page.getByRole('heading', { name: 'Các mốc' }).waitFor();
+      await checkDesktop(page);
+    }
+    assert.deepEqual([violations, problems], [[], []]);
+    await close();
+  });
+}
