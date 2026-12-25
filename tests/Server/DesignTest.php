@@ -16,6 +16,7 @@ class DesignTest extends TestCase
             foreach (['/thiet-ke/san-pham', '/thiet-ke/san-pham/them', '/thiet-ke/san-pham/them?id=1000'] as $path) {
                 $this->assertSame($status, $server->open($path, ['Host: seller.ecm.test', 'Accept: text/html'])['status'], $path);
             }
+            $this->assertSame($status, $server->open('/thiet-ke/don-hang', ['Host: seller.ecm.test', 'Accept: text/html'])['status']);
             $this->assertSame(404, $server->open('/thiet-ke/san-pham', ['Host: admin.ecm.test', 'Accept: text/html'])['status']);
             $server->stop();
         }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Seller\DesignController;
+use App\Http\Controllers\Seller\DesignOrderController;
 use App\Http\Controllers\Seller\ProductController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,4 +13,6 @@ Route::get('san-pham/{id}', [ProductController::class, 'show']);
 if (app()->environment('dev')) {
     Route::get('thiet-ke/san-pham', [DesignController::class, 'index']);
     Route::get('thiet-ke/san-pham/them', [DesignController::class, 'form']);
+    // The orders of ECM-37. ECM-45 adds the page of one order.
+    Route::get('thiet-ke/don-hang', [DesignOrderController::class, 'index']);
 }

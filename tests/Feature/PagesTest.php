@@ -47,6 +47,14 @@ class PagesTest extends TestCase
                 'categories.*.children.*.id', 'categories.*.children.*.name',
                 'product',
             ]],
+            // The design of ECM-44, only with APP_ENV=dev.
+            'seller.ecm.test/thiet-ke/don-hang' => [self::SELLER.'/thiet-ke/don-hang', 'OrderList', [
+                'orders.*.id', 'orders.*.status', 'orders.*.urgency', 'orders.*.deadline', 'orders.*.cancelled_after',
+                'orders.*.note', 'orders.*.changed_at', 'orders.*.receiver', 'orders.*.phone',
+                'orders.*.item.name', 'orders.*.item.variant', 'orders.*.item.quantity', 'orders.*.item.picture',
+                'orders.*.more', 'orders.*.pieces', 'orders.*.to_collect', 'orders.*.currency',
+                'now',
+            ]],
             'admin.ecm.test/' => [self::ADMIN.'/', 'ReviewQueue', [
                 'products.*.id', 'products.*.name', 'products.*.shop_name', 'products.*.submitted_at',
             ]],

@@ -1,10 +1,9 @@
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, CircleAlert, CircleCheck, ImagePlus } from 'lucide-react';
+import { ArrowLeft, CircleAlert, ImagePlus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Button, buttonVariants } from '../../ui/button.tsx';
 import { Input, NativeSelect, Textarea } from '../../ui/input.tsx';
-import { Sheet, SheetContent, SheetDescription } from '../../ui/sheet.tsx';
 import { CategoryPicker } from '../CategoryPicker.tsx';
 import {
   attributeValue,
@@ -22,10 +21,9 @@ import {
 } from '../draft.ts';
 import { FormField } from '../FormField.tsx';
 import { Notice } from '../Notice.tsx';
-import { FORM, type State, states } from '../ProductCard.tsx';
+import { LOAD_FAILED, useOnDemand } from '../on-demand.ts';
+import { LIST, type State, states } from '../products.ts';
 import { VariantGroups, VariantPrices } from '../VariantEditor.tsx';
-
-const LIST = '/thiet-ke/san-pham';
 
 type Product = {
   id: number;
@@ -62,6 +60,7 @@ export default function ProductForm({ categories, product }: { categories: Categ
   const [checked, setChecked] = useState(false);
   const [notice, setNotice] = useState<ReactNode>(null);
   const [sent, setSent] = useState(false);
+  const [ProductSent, loadSent] = useOnDemand(async () => (await import('../ProductSent.tsx')).ProductSent);
   const change = (changed: Partial<Draft>) => setDraft({ ...draft, ...changed });
 
   // After the first try the errors follow every change, so each one goes away as soon as it is solved.
@@ -69,6 +68,10 @@ export default function ProductForm({ categories, product }: { categories: Categ
   const errorOf = (field: string) => (checked ? open.find((problem) => problem.field === field)?.text : undefined);
   const attributes = categoryOf(categories, draft.categoryId)?.parent.attributes;
 
+  const send = () => {
+    setSent(true);
+    loadSent().catch(() => setNotice(LOAD_FAILED));
+  };
   const check = (whenComplete: () => void) => {
     setNotice(null);
     if (open[0]) {
@@ -137,6 +140,7 @@ export default function ProductForm({ categories, product }: { categories: Categ
                 categories={categories}
                 value={draft.categoryId}
                 onChange={(categoryId) => change({ categoryId })}
+                onLoadFailed={() => setNotice(LOAD_FAILED)}
               />
             )}
           </FormField>
@@ -224,7 +228,7 @@ export default function ProductForm({ categories, product }: { categories: Categ
                   >
                     Lưu nháp
                   </Button>
-                  <Button onClick={() => check(() => setSent(true))}>Gửi duyệt</Button>
+                  <Button onClick={() => check(send)}>Gửi duyệt</Button>
                 </>
               ) : (
                 <Button
@@ -243,26 +247,7 @@ export default function ProductForm({ categories, product }: { categories: Categ
       )}
       <Notice onClose={() => setNotice(null)}>{notice}</Notice>
 
-      <Sheet open={sent} onOpenChange={setSent}>
-        <SheetContent title="Đã gửi duyệt">
-          <div className="flex flex-col items-center gap-3 px-6 pt-6 pb-4 text-center">
-            <CircleCheck aria-hidden="true" strokeWidth={1.5} className="size-14 text-good" />
-            <SheetDescription>
-              Sàn sẽ xem “{draft.name.trim()}”. Kết quả hiện ở danh sách sản phẩm; nếu bị từ chối, bạn thấy lý do và sửa
-              để gửi lại.
-            </SheetDescription>
-            <p className="text-small text-muted-foreground">Đây là bản xem thử nên không có gì được gửi đi.</p>
-          </div>
-          <div className="flex flex-col gap-2 p-3">
-            <Link className={buttonVariants()} href={`${LIST}?tab=waiting`}>
-              Về danh sách
-            </Link>
-            <Link className={buttonVariants({ variant: 'outline' })} href={FORM}>
-              Thêm sản phẩm khác
-            </Link>
-          </div>
-        </SheetContent>
-      </Sheet>
+      {ProductSent && <ProductSent name={draft.name.trim()} open={sent} onOpenChange={setSent} />}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { type Browser, type BrowserContextOptions, chromium, type Page } from 'p
 const SELLER = 'http://seller.ecm.test:8080';
 const ADMIN = 'http://admin.ecm.test:8080';
 const DESIGN = 'http://design.ecm.test:8080/thiet-ke/san-pham'; // only with APP_ENV=dev
+const ORDERS = 'http://design.ecm.test:8080/thiet-ke/don-hang';
 
 const screens: Record<string, BrowserContextOptions & { viewport: { width: number; height: number } }> = {
   desktop: { viewport: { width: 1280, height: 800 } },
@@ -399,6 +400,80 @@ test('design: both pages on a desktop', async () => {
   const { page, violations, problems, close } = await open({ viewport: { width: 1280, height: 800 } });
   for (const path of ['', '?tab=rejected', '/them', '/them?id=1000']) {
     await page.goto(DESIGN + path);
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    await checkPage(page, 1280);
+  }
+  assert.deepEqual([violations, problems], [[], []]);
+  await close();
+});
+
+test('design: a seller looks through the orders, the most urgent first', async () => {
+  const { page, violations, problems, requests, close } = await open(phone);
+  await page.goto(ORDERS);
+  await page.getByRole('heading', { name: 'Đơn hàng', exact: true }).waitFor();
+  report('design orders', requests);
+  const tab = (name: string) => page.getByRole('tab', { name });
+  const cards = page.getByRole('tabpanel').getByRole('listitem');
+  assert.equal(await tab('Chờ giao hãng (10)').getAttribute('aria-selected'), 'true');
+  await until(() => cards.count(), 10);
+  // The words say it, not only the colour.
+  assert.match(
+    await cards.first().innerText(),
+    /Đã trễ[\s\S]*Đã trễ hạn Thứ Tư, 23\/12\. Đơn tự huỷ khi hết Thứ Sáu, 25\/12\./,
+  );
+  assert.equal(await cards.filter({ hasText: 'Đã trễ hạn' }).count(), 2);
+  assert.equal(await cards.filter({ hasText: 'Sắp trễ.' }).count(), 3);
+  const example = cards.filter({ hasText: 'ECM2612250001-1' });
+  assert.match(await example.innerText(), /480\.000[\s\S]*Trần Minh Anh\s+09xx xxx 123/);
+  await checkPage(page, 390);
+
+  const search = page.getByRole('searchbox');
+  await search.fill('tran minh');
+  await until(() => cards.count(), 1);
+  await search.fill('0001-1');
+  await until(() => cards.count(), 1);
+  await search.fill('không có đơn này');
+  await page.getByRole('button', { name: 'Xoá tìm kiếm' }).click();
+  await until(() => cards.count(), 10);
+
+  for (const [name, count, text] of [
+    ['Đang giao', 7, 'Hãng đang giao.'],
+    ['Đã giao', 12, 'chờ đối soát'],
+    ['Giao không thành', 4, 'Kiện đang về shop.'],
+    ['Đã huỷ', 5, 'Tự huỷ vì quá 4 ngày làm việc'],
+  ] as const) {
+    await tab(`${name} (${count})`).click();
+    await until(() => cards.count(), count);
+    await cards.filter({ hasText: text }).first().waitFor();
+    await checkPage(page, 390);
+  }
+
+  // The way between the two lists, without a new document.
+  await page.getByRole('link', { name: 'Sản phẩm' }).click();
+  await page.getByRole('heading', { name: 'Sản phẩm', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Đơn hàng' }).click();
+  await page.getByRole('heading', { name: 'Đơn hàng', exact: true }).waitFor();
+  assert.equal(requests.filter(({ type }) => type === 'Document').length, 1);
+
+  await page.goto(`${ORDERS}?shop=moi`);
+  for (const name of ['Chờ giao hãng', 'Đang giao', 'Đã giao', 'Giao không thành', 'Đã huỷ']) {
+    await tab(`${name} (0)`).click();
+    assert.ok((await page.getByRole('tabpanel', { name }).innerText()).length > 20, name);
+  }
+  await checkPage(page, 390);
+  assert.deepEqual([violations, problems], [[], []]);
+  await close();
+});
+
+test('design: the orders with the keyboard only, and on a desktop', async () => {
+  const { page, violations, problems, close } = await open({ viewport: { width: 1280, height: 800 } });
+  await page.goto(`${ORDERS}?tab=failed`);
+  await page.getByRole('tab', { name: 'Giao không thành (4)' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await until(() => page.getByRole('tab', { name: 'Đã giao (12)' }).getAttribute('aria-selected'), 'true');
+  for (const tab of ['waiting', 'failed']) {
+    await page.goto(`${ORDERS}?tab=${tab}`);
     await page.getByRole('heading', { level: 1 }).waitFor();
     await checkPage(page, 1280);
   }
