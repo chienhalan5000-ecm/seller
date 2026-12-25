@@ -6,6 +6,7 @@ import { priceText, typePrice } from './draft.ts';
 export function PriceInput({
   price,
   onPrice,
+  className,
   ...props
 }: { price: number | undefined; onPrice: (price: number | undefined) => void } & ComponentProps<'input'>) {
   const input = useRef<HTMLInputElement>(null);
@@ -22,7 +23,7 @@ export function PriceInput({
         inputMode="numeric"
         autoComplete="off"
         placeholder="0"
-        className="pr-9 text-right"
+        className={`pr-9 text-right ${className ?? ''}`}
         value={priceText(price)}
         onChange={({ target }) => {
           const next = typePrice(target.value, target.selectionStart ?? target.value.length);

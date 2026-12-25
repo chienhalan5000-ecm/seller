@@ -7,7 +7,8 @@ export type Category = {
   id: string;
   name: string;
   attributes: Attribute[];
-  children: { id: string; name: string }[];
+  /** `picture` is missing when no product shows this category yet. */
+  children: { id: string; name: string; picture?: string | null }[];
 };
 export type Group = { name: string; values: string[] };
 /** `prices` is keyed by `priceKey`. It may hold more than the combinations of today, see `withGroups`. */
@@ -81,6 +82,12 @@ export function withGroups(draft: Draft, groups: Group[]): Draft {
 export function withOnePrice(draft: Draft, price: number): Draft {
   const all = combinations(draft.groups).map((values) => [priceKey(values), price] as const);
   return { ...draft, prices: { ...draft.prices, ...Object.fromEntries(all) } };
+}
+
+/** What a buyer sees on the card of the product. `from`: other variants cost more. */
+export function lowestPrice(draft: Draft): { price: number; from: boolean } | undefined {
+  const prices = combinations(draft.groups).flatMap((values) => draft.prices[priceKey(values)] ?? []);
+  return prices.length > 0 ? { price: Math.min(...prices), from: new Set(prices).size > 1 } : undefined;
 }
 
 const dots = new Intl.NumberFormat('vi-VN');

@@ -7,6 +7,7 @@ import {
   combinations,
   type Draft,
   emptyDraft,
+  lowestPrice,
   priceKey,
   problems,
   typePrice,
@@ -158,4 +159,14 @@ test('a search ignores accents and capitals, and looks at the start of words', (
   assert.equal(matches('Áo thun nữ', ''), true);
   assert.equal(matches('Dao và thớt', 'ao'), false);
   assert.equal(matches('Áo thun nữ', 'ao polo'), false);
+});
+
+test('the preview shows the lowest price of the variants of today, and whether others cost more', () => {
+  assert.equal(lowestPrice(emptyDraft), undefined);
+  assert.deepEqual(lowestPrice(complete), { price: 150_000, from: false });
+  const draft = withGroups(complete, [sizes]);
+  assert.deepEqual(lowestPrice(draft), { price: 150_000, from: false });
+  const prices = { ...draft.prices, [priceKey(['L'])]: 120_000, [priceKey(['XL'])]: 1000 };
+  assert.deepEqual(lowestPrice({ ...draft, prices }), { price: 120_000, from: true }); // XL is not offered
+  assert.equal(lowestPrice({ ...draft, prices: {} }), undefined);
 });

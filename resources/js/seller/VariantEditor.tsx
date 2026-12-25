@@ -5,6 +5,7 @@ import { Input } from '../ui/input.tsx';
 import { addValue, combinations, type Draft, type Group, limits, priceKey, withGroups, withOnePrice } from './draft.ts';
 import { FieldError, FormField, Required } from './FormField.tsx';
 import { PriceInput } from './PriceInput.tsx';
+import { headCell, useTable } from './table.ts';
 
 type Props = {
   draft: Draft;
@@ -83,7 +84,7 @@ function GroupEditor({
           <Trash2 aria-hidden="true" />
         </Button>
       </div>
-      <div className="grid gap-4 sm:grid-cols-[14rem_1fr]">
+      <div className="grid gap-4 sm:grid-cols-[14rem_1fr] lg:max-xl:grid-cols-1">
         <FormField id={`${id}-name`} label="Tên nhóm" required error={errorOf(`${id}-name`)}>
           {(field) => (
             <Input
@@ -158,9 +159,10 @@ function GroupEditor({
   );
 }
 
-/** One field without groups. With groups one row per variant, in a card for each value of the first group. */
+/** One field without groups. With groups a table with one row per variant; a phone shows a card for each value of the first group. */
 export function VariantPrices({ draft, onChange, errorOf }: Props) {
   const [one, setOne] = useState<number>();
+  const roles = useTable('40rem');
   const rows = combinations(draft.groups).map((values, index) => ({ values, index }));
   const names = draft.groups.filter(({ values }) => values.length > 0).map(({ name }) => name.trim() || 'Phân loại');
   const priceOf = (values: string[]) => ({
@@ -187,13 +189,13 @@ export function VariantPrices({ draft, onChange, errorOf }: Props) {
   const cards = names.length === 2 ? Object.values(Object.groupBy(rows, ({ values }) => values[0]!)) : [rows];
   return (
     <div>
-      <h3 className="font-semibold">
+      <h3 id="prices-title" className="font-semibold">
         Giá từng phân loại
         <Required />
       </h3>
-      <div className="mt-2 rounded-box bg-accent p-3">
+      <div className="mt-2 rounded-box bg-accent p-3 lg:flex lg:items-center lg:justify-between lg:gap-4">
         <label htmlFor="one-price">Áp dụng một giá cho tất cả</label>
-        <div className="mt-1 grid grid-cols-[1fr_auto] gap-2 sm:max-w-96">
+        <div className="mt-1 grid grid-cols-[1fr_auto] gap-2 sm:max-w-96 lg:mt-0 lg:max-w-72">
           <PriceInput id="one-price" price={one} onPrice={setOne} />
           <Button
             variant="outline"
@@ -204,58 +206,72 @@ export function VariantPrices({ draft, onChange, errorOf }: Props) {
           </Button>
         </div>
       </div>
-      <div className="mt-3 flex flex-col gap-3 sm:gap-0 sm:overflow-hidden sm:rounded-box sm:border sm:border-border">
-        <div
-          aria-hidden="true"
-          className={`hidden gap-4 bg-accent px-3 py-2 text-small font-semibold text-muted-foreground sm:grid ${columns(names)}`}
-        >
-          {names.map((name) => (
-            <span key={name}>{name}</span>
-          ))}
-          <span>Giá</span>
-        </div>
+      <table
+        {...roles.table}
+        aria-labelledby={roles.wide ? 'prices-title' : undefined}
+        className="mt-3 w-full border-border max-sm:flex max-sm:flex-col max-sm:gap-3 sm:table-fixed sm:border-separate sm:border-spacing-0 sm:rounded-box sm:border"
+      >
+        <thead className="max-sm:hidden">
+          <tr>
+            {names.map((name, index) => (
+              // Two groups may have the same name while they are typed.
+              <th key={index} scope="col" className={`wrap-break-word ${headCell}`}>
+                {name}
+              </th>
+            ))}
+            <th scope="col" className={`w-2/5 ${headCell}`}>
+              Giá
+            </th>
+          </tr>
+        </thead>
         {cards.map((card) => (
-          <div
+          // A card on a phone.
+          <tbody
             key={card![0]!.values[0]}
-            className={`rounded-box border border-border sm:grid sm:gap-4 sm:rounded-none sm:border-0 sm:border-t sm:px-3 ${columns(names)}`}
+            {...roles.body}
+            className="max-sm:rounded-box max-sm:border max-sm:border-border"
           >
-            {names.length === 2 && (
-              <h4 className="border-b border-border px-3 py-2 font-semibold sm:border-0 sm:px-0 sm:py-3.5">
-                {card![0]!.values[0]}
-              </h4>
-            )}
-            <ul className="col-span-2 divide-y divide-border">
-              {card!.map(({ values, index }) => {
-                const error = errorOf(`price-${index}`);
-                return (
-                  <li
-                    key={priceKey(values)}
-                    className="grid grid-cols-[1fr_minmax(0,11rem)] items-center gap-x-3 px-3 py-2 sm:grid-cols-[12rem_1fr] sm:gap-x-4 sm:px-0"
-                  >
-                    <label htmlFor={`price-${index}`} className="min-w-0 wrap-break-word">
+            {card!.map(({ values, index }, place) => {
+              const error = errorOf(`price-${index}`);
+              return (
+                <tr
+                  key={priceKey(values)}
+                  {...roles.row}
+                  className="border-border max-sm:grid max-sm:grid-cols-[1fr_minmax(0,11rem)] max-sm:items-center max-sm:gap-x-3 max-sm:px-3 max-sm:py-2 max-sm:not-last:border-b"
+                >
+                  {names.length === 2 && place === 0 && (
+                    <th
+                      scope="rowgroup"
+                      rowSpan={card!.length}
+                      {...roles.cell}
+                      className="border-border text-left wrap-break-word max-sm:col-span-full max-sm:-mx-3 max-sm:-mt-2 max-sm:mb-2 max-sm:border-b max-sm:px-3 max-sm:py-2 sm:border-t sm:border-r sm:p-3 sm:align-top"
+                    >
+                      <h4 className="font-semibold">{values[0]}</h4>
+                    </th>
+                  )}
+                  <td {...roles.cell} className="min-w-0 border-border sm:border-t sm:px-3">
+                    <label htmlFor={`price-${index}`} className="wrap-break-word">
                       {names.length === 2 && <span className="sr-only">Giá {values[0]}, </span>}
                       {names.length === 1 && <span className="sr-only">Giá </span>}
                       {values.at(-1)}
                     </label>
-                    <div>
-                      <PriceInput
-                        id={`price-${index}`}
-                        aria-invalid={Boolean(error)}
-                        aria-describedby={error ? `price-${index}-error` : undefined}
-                        {...priceOf(values)}
-                      />
-                      <FieldError id={`price-${index}`} error={error} />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+                  </td>
+                  <td {...roles.cell} className="border-border sm:border-t sm:px-3 sm:py-1.5">
+                    <PriceInput
+                      id={`price-${index}`}
+                      className="lg:min-h-9"
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? `price-${index}-error` : undefined}
+                      {...priceOf(values)}
+                    />
+                    <FieldError id={`price-${index}`} error={error} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
         ))}
-      </div>
+      </table>
     </div>
   );
 }
-
-const columns = (names: string[]) =>
-  names.length === 2 ? 'sm:grid-cols-[12rem_12rem_1fr]' : 'sm:grid-cols-[12rem_1fr]';
