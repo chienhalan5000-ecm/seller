@@ -13,6 +13,15 @@ const emptyTexts: Record<State, string> = {
   cancelled: 'Không có đơn nào bị huỷ.',
 };
 
+const columns = (state: State) => [
+  { name: 'Mã đơn', className: 'w-38' },
+  { name: 'Hàng' },
+  { name: 'Người nhận', className: 'w-32 min-[90rem]:w-40' },
+  { name: 'Thu hộ', className: 'w-32 text-right' },
+  { name: state === 'waiting' ? 'Hạn giao hãng' : 'Tình trạng', className: 'w-56 xl:w-64 min-[90rem]:w-76' },
+  { name: 'Thao tác', className: 'w-28 text-right' },
+];
+
 const justChanged = (order: Order) => Number(order.changed_at === null);
 
 /** The design of ECM-44. The server sends the most urgent first; what was changed a moment ago comes before the rest. */
@@ -26,6 +35,7 @@ export default function OrderList({ orders, now }: { orders: Order[]; now: strin
       items={orders.map(current).toSorted((a, b) => justChanged(b) - justChanged(a))}
       finds={finds}
       search={{ label: 'Tìm đơn theo mã đơn hoặc tên người nhận', placeholder: 'Mã đơn hoặc tên người nhận' }}
+      columns={columns}
       empty={{ icon: ClipboardList, texts: emptyTexts, noun: 'đơn hàng' }}
       footnote={`Hạn giao tính tại ${formatDateTime(now)}.`}
     >

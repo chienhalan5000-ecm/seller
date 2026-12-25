@@ -58,9 +58,16 @@
   --radius-box: 0.5rem;
   --container-*: initial;
   --container-page: 72rem;
+  --container-wide: 90rem; /* the desktop pages of the sellers, whose tables need the room */
+  --spacing-menu: 5rem; /* the menu at the left: icons below 1280 px */
 }
 
 @layer base {
+  @media (width >= 80rem) {
+    :root {
+      --spacing-menu: 13rem;
+    }
+  }
   body {
     @apply bg-page font-sans text-body text-ink;
   }

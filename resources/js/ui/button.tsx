@@ -12,7 +12,13 @@ export const buttonVariants = cva(
         outline: 'border-input bg-background hover:bg-accent',
         ghost: 'border-transparent hover:bg-accent',
       },
-      size: { default: 'px-4', icon: 'w-11' },
+      size: {
+        default: 'px-4',
+        icon: 'w-11',
+        // Inside a table 36 px are enough for a pointer. The margin keeps the headings that stay in view off a focused one.
+        row: 'px-4 lg:min-h-9 lg:scroll-my-28 lg:px-3 lg:text-small',
+        rowIcon: 'w-11 lg:min-h-9 lg:w-9 lg:scroll-my-28',
+      },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   },

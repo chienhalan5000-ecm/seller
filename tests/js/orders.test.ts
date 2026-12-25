@@ -1,7 +1,7 @@
 // The rules of the order screens: what a seller may do in which state, and the search.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { act, actions, current, finds, type State } from '../../resources/js/seller/orders.ts';
+import { act, actions, current, finds, type State, stillWaiting } from '../../resources/js/seller/orders.ts';
 
 const order = (id: string, status: State = 'waiting') => ({
   id,
@@ -57,4 +57,15 @@ test('the search finds any part of the number and the start of each word of the 
     assert.ok(finds(example, words), words);
   }
   for (const words of ['0002', 'inh', 'tran bao']) assert.ok(!finds(example, words), words);
+});
+
+test('the number of orders that wait follows what the seller does', () => {
+  const before = stillWaiting(10);
+  act(order('D'), 'hand_over');
+  assert.equal(stillWaiting(10), before - 1);
+  act(order('E'), 'cancel', 'Hết hàng');
+  act(order('F'), 'cancel'); // no reason, so nothing happens
+  act(order('G', 'shipping'), 'cancel', 'Hết hàng');
+  assert.equal(stillWaiting(10), before - 2);
+  assert.equal(stillWaiting(0), 0);
 });
