@@ -45,6 +45,18 @@ class DesignProductsTest extends TestCase
         $this->get(self::LIST.'/them?id=99999')->assertNotFound();
     }
 
+    /** ECM-50: the preview of the form shows the picture of the chosen category, the one that the list shows. */
+    public function test_a_category_has_the_picture_of_its_products(): void
+    {
+        $categories = $this->get(self::LIST.'/them')->assertOk()->viewData('page')['props']['categories'];
+        $pictures = array_column(array_merge(...array_column($categories, 'children')), 'picture', 'id');
+
+        foreach (app(DesignProducts::class)->all() as $product) {
+            $this->assertStringContainsString("/{$product['picture']}-", (string) $pictures[$product['category_id']]);
+        }
+        $this->assertNull($pictures['cap']); // no product of this kind, so no picture
+    }
+
     public function test_a_shop_without_products(): void
     {
         $this->assertCount(0, $this->get(self::LIST.'?shop=moi')->assertOk()->viewData('page')['props']['products']);
