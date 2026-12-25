@@ -3,7 +3,7 @@
 Measured 2026-12-25 on the PC in containers. From 1024 px the four pages have their own layout; below it nothing changes. Invented data,
 only GET requests, no new package, no change under `.github` or in the policy.
 
-| Address on http://100.73.139.102:3013 | What a desktop shows |
+| Address on http://100.73.139.102:3011 (3013 while it was built) | What a desktop shows |
 |---|---|
 | all four | Menu at the left: Sản phẩm, Đơn hàng with the number that waits, shop name. The current page is marked. Content up to 1440 px |
 | `/thiet-ke/san-pham` | Table: Sản phẩm (picture, name, variants, reason), Giá, Trạng thái, Sửa lần cuối, Thao tác. 9 whole rows at 1440x900, before 6 |
