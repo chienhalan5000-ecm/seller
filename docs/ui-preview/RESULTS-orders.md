@@ -1,8 +1,12 @@
 # Design preview of the seller order screens (ECM-44, ECM-45)
 
+**Since 2026-12-25** these screens run together with the product screens on port 3011 from `compose.yaml` as in [RESULTS.md](RESULTS.md); the
+override and port 3014 below are history. Run again on that preview: `npm run check` 17, `composer check` 90, browser 17, all passed.
+The drawings do not follow the colour of the variant, so a white shirt is drawn pink here and white in storefront-web.
+
 Measured 2026-12-25 on the PC in containers. Invented data, nothing is stored, only GET requests.
 
-| Address on http://100.73.139.102:3014 | Ticket | Screen |
+| Address on http://100.73.139.102:3011 | Ticket | Screen |
 |---|---|---|
 | `/thiet-ke/don-hang` | ECM-44 | Orders. `?tab=waiting`, `shipping`, `delivered`, `failed`, `cancelled` |
 | `/thiet-ke/don-hang?shop=moi` | ECM-44 | The same for a shop without orders: the empty text of each tab |
@@ -21,7 +25,7 @@ On the PC in `/opt/ecm/ui-ecm37-orders`, a copy of this branch. The override fil
 
     name: ui-ecm37-orders
     services:
-      preview: {image: ecm-dev/ui-ecm37-orders-site, ports: !override ["100.73.139.102:3014:8080"]}
+      preview: {image: ecm-dev/ui-ecm37-orders-site, ports: !override ["100.73.139.102:3011:8080"]}
       seller-test-php: {image: ecm-dev/ui-ecm37-orders-php}
       seller-test-site: {image: ecm-dev/ui-ecm37-orders-site}
       seller-test-design: {image: ecm-dev/ui-ecm37-orders-site}
