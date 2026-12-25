@@ -17,10 +17,14 @@ export async function start(pages: Record<string, () => Promise<PageModule>>, si
     // Stays in place while the pages change.
     withApp: (app) => (
       <>
-        <header className="border-b border-line bg-soft">
+        {/* A page with `data-full-width` uses the whole width and, on a phone, has its own header. */}
+        <header className="border-b border-line bg-soft max-lg:has-[+main>[data-full-width]]:hidden">
           <p className="page-width py-3 font-semibold text-brand">{site}</p>
         </header>
-        <main className="page-width py-8" tabIndex={-1}>
+        <main
+          className="page-width py-8 has-[>[data-full-width]]:max-w-none has-[>[data-full-width]]:p-0"
+          tabIndex={-1}
+        >
           {app}
         </main>
       </>

@@ -40,7 +40,7 @@ services:
     mem_limit: 3g
 
   # The production image under the names of both sites, for the browser below. Its pages need no database.
-  seller-test-site:
+  seller-test-site: &site
     build: ..
     image: ecm-dev/seller-test-site
     user: "10001:10001"
@@ -48,7 +48,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     tmpfs: [/tmp]
-    environment:
+    environment: &site-environment
       APP_ENV: production
       SELLER_HOST: seller.ecm.test
       ADMIN_HOST: admin.ecm.test
@@ -59,6 +59,13 @@ services:
     networks:
       seller-test: {aliases: [seller.ecm.test, admin.ecm.test]}
     mem_limit: 256m
+
+  # The same image with APP_ENV=dev, for the design pages of ECM-36, which do not exist in production.
+  seller-test-design:
+    <<: *site
+    environment: {<<: *site-environment, APP_ENV: dev, SELLER_HOST: design.ecm.test}
+    networks:
+      seller-test: {aliases: [design.ecm.test]}
 
   seller-test-browser:
     # The version must be the one of playwright-core in package.json.
@@ -74,6 +81,7 @@ services:
     networks: [seller-test]
     depends_on:
       seller-test-site: {condition: service_healthy}
+      seller-test-design: {condition: service_healthy}
     mem_limit: 3g
 
 networks:

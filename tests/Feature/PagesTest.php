@@ -34,6 +34,19 @@ class PagesTest extends TestCase
             'seller.ecm.test/san-pham/{id}' => [self::SELLER.'/san-pham/1', 'ProductDetail', [
                 'product.id', 'product.name', 'product.price', 'product.currency', 'product.stock', 'product.status', 'product.description',
             ]],
+            // The design of ECM-36, only with APP_ENV=dev. With `?id=` the form also gets a product: DesignProductsTest.
+            'seller.ecm.test/thiet-ke/san-pham' => [self::SELLER.'/thiet-ke/san-pham', 'ProductList', [
+                'products.*.id', 'products.*.name', 'products.*.picture', 'products.*.price_from', 'products.*.price_to',
+                'products.*.currency', 'products.*.variants', 'products.*.status', 'products.*.reason', 'products.*.complete',
+                'products.*.changed_at',
+            ]],
+            'seller.ecm.test/thiet-ke/san-pham/them' => [self::SELLER.'/thiet-ke/san-pham/them', 'ProductForm', [
+                'categories.*.id', 'categories.*.name',
+                'categories.*.attributes.*.id', 'categories.*.attributes.*.name', 'categories.*.attributes.*.required',
+                'categories.*.attributes.*.options.*.name',
+                'categories.*.children.*.id', 'categories.*.children.*.name',
+                'product',
+            ]],
             'admin.ecm.test/' => [self::ADMIN.'/', 'ReviewQueue', [
                 'products.*.id', 'products.*.name', 'products.*.shop_name', 'products.*.submitted_at',
             ]],

@@ -19,3 +19,13 @@ const dateTime = new Intl.DateTimeFormat(LOCALE, {
 export function formatDateTime(moment: string): string {
   return dateTime.format(new Date(moment));
 }
+
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
+
+/** A search without accents and capitals: every word has to be the start of a word. `ao` finds `Áo`, but not `Dao`. */
+export function matches(text: string, search: string): boolean {
+  const words = ` ${fold(text)}`;
+  return fold(search)
+    .split(/\s+/)
+    .every((word) => words.includes(` ${word}`));
+}
