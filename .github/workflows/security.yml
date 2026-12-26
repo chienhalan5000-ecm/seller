@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   scan:
-    uses: chienhalan5000-ecm/infra/.github/workflows/security-scan.yml@main
+    uses: chienhalan5000-ecm/infra/.github/workflows/security-scan.yml@ecm-62-shared-ci
     with:
       images: |
         .
