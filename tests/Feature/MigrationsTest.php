@@ -12,18 +12,18 @@ class MigrationsTest extends TestCase
     public function test_they_run_up_down_and_up_again(): void
     {
         $database = new TestDatabase(migrated: false);
-        $all = ['dev_ping', 'outbox', 'schema_migrations'];
+        $all = ['dev_ping', 'outbox', 'outbox_migrations', 'schema_migrations'];
 
-        $database->dbmate('migrate', '--strict');
+        $database->migrate();
         $this->assertSame($all, $this->tables($database));
 
         foreach ((array) glob('db/migrations/*.sql') as $_) {
             $database->dbmate('rollback');
         }
-        $this->assertSame(['schema_migrations'], $this->tables($database));
-        $this->assertSame([], $database->rows("SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace"));
+        $this->assertSame(['outbox', 'outbox_migrations', 'schema_migrations'], $this->tables($database));
+        $this->assertSame([['proname' => 'outbox_maintain']], $database->rows("SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace"));
 
-        $database->dbmate('migrate', '--strict');
+        $database->migrate();
         $this->assertSame($all, $this->tables($database));
         $database->drop();
     }
@@ -34,6 +34,8 @@ class MigrationsTest extends TestCase
         return [
             ['DELETE FROM schema_migrations'],
             ["INSERT INTO schema_migrations VALUES ('1')"],
+            ['SELECT * FROM outbox_migrations'],
+            ["INSERT INTO outbox_migrations VALUES ('1')"],
             ['SELECT * FROM outbox'],
             ['DELETE FROM outbox'],
             ['CREATE TABLE mine (id int)'],

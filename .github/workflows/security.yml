@@ -18,8 +18,10 @@ concurrency:
 
 jobs:
   scan:
-    uses: chienhalan5000-ecm/infra/.github/workflows/security-scan.yml@v1.0.0
+    uses: chienhalan5000-ecm/infra/.github/workflows/security-scan.yml@v1.5.0
     with:
       images: |
         .
         . migrate
+    secrets:
+      outbox_key: ${{ secrets.OUTBOX_KEY }}

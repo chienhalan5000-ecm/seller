@@ -17,7 +17,8 @@ PHP tests read the built files in `public/build`:
     npmc run format
 
     phpc() { docker compose -f tests/compose.yaml run --rm seller-test-php "$@"; }
-    phpc composer install
+    # Install. Only this command gets the deploy key; it reads the private package outbox.
+    docker compose -f tests/compose.yaml run --rm -v /opt/ecm/secrets/outbox_key:/run/secrets/outbox_key:ro seller-test-php composer install
     phpc composer check         # what CI runs: Pint, PHPStan, PHPUnit; about 45 s
     phpc composer format        # fix the formatting
     phpc vendor/bin/phpunit --testsuite feature    # the fast half, 1 s
@@ -41,7 +42,6 @@ http://seller.ecm.test:8080. The address of the container is in `docker inspect 
 
 The usual Laravel folders. What is special here:
 
-    app/Outbox.php                       publish an event
     app/Http/Site.php                    the two sites, seller and admin
     app/Http/Problem.php                 every error as application/problem+json
     app/Http/Requests/ApiRequest.php     base of all form requests; refuses unknown fields and query parameters
@@ -102,6 +102,16 @@ Rules for pages:
 - **Errors:** `abort(404)` shows `resources/views/error.blade.php` to a browser and problem+json to every other client. A
   failed `<Link>` opens its address again and ends there too.
 - There is no session, login or CSRF check yet, so no page may change data. ECM-6 adds them.
+
+## The package outbox
+
+The table `outbox`, its migrations and `Ecm\Outbox\Outbox::add`, which publishes an event, come from the package
+[outbox](https://github.com/chienhalan5000-ecm/outbox). Its migrations run before the ones in `db/migrations`, in the migrate image and in
+the tests, and have a list of their own, `outbox_migrations`. Change them there and raise the version in `composer.json` here.
+
+Composer reads that private repo with a deploy key that can only read: `/opt/ecm/secrets/outbox_key` on the PC, the secret `OUTBOX_KEY` of
+this repo in CI, stored for Actions and for Dependabot. `Permission denied (publickey)` or a missing secret `outbox_key` means that the key
+is not there. `known_hosts` holds the public key of github.com.
 
 ## Add an API
 

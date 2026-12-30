@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\DevPingRequest;
 use App\Models\DevPing;
-use App\Outbox;
+use Ecm\Outbox\Outbox;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 

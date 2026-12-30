@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7e678914fe71a78b5fe21b503b40ed1e",
+    "content-hash": "44e5a3acdbdaf4fc5783db41e707007c",
     "packages": [
         {
             "name": "brick/math",
@@ -141,6 +141,49 @@
             ],
             "time": "2026-09-06T14:11:38+00:00",
             "published-time": "2026-09-06T14:15:00+00:00"
+        },
+        {
+            "name": "chienhalan5000-ecm/outbox",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:chienhalan5000-ecm/outbox.git",
+                "reference": "e5a93bea557543c93d5f2e024b08718af34735c0"
+            },
+            "require": {
+                "illuminate/database": "^13.0",
+                "illuminate/support": "^13.0",
+                "open-telemetry/api": "^1.0",
+                "php": "~8.5.0",
+                "ramsey/uuid": "^4.7"
+            },
+            "require-dev": {
+                "ext-pdo_pgsql": "*",
+                "laravel/pint": "^1.33",
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^13.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Ecm\\Outbox\\": "php/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "phpunit --bootstrap .vendor/autoload.php --fail-on-all-issues --do-not-record-test-run-history test/php"
+                ],
+                "check": [
+                    "pint --test php test/php",
+                    "phpstan analyse --level 8 --no-progress php test/php",
+                    "@test"
+                ]
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "The outbox table of the ECM services and the function that writes it.",
+            "time": "2026-12-30T16:12:34+00:00"
         },
         {
             "name": "composer/semver",
