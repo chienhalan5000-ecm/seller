@@ -29,7 +29,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: chienhalan5000-ecm/infra/ci/migrations@ecm-60-ci-outbox-migration
+      - uses: chienhalan5000-ecm/infra/ci/migrations@v1.5.0
       # The pages come first: the PHP tests read the built files, and there is no Node.js in the PHP container.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
