@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "44e5a3acdbdaf4fc5783db41e707007c",
+    "content-hash": "342810f302f361fc42caf61440a1280a",
     "packages": [
         {
             "name": "brick/math",
@@ -144,11 +144,11 @@
         },
         {
             "name": "chienhalan5000-ecm/outbox",
-            "version": "v0.1.0",
+            "version": "v0.1.1",
             "source": {
                 "type": "git",
                 "url": "git@github.com:chienhalan5000-ecm/outbox.git",
-                "reference": "e5a93bea557543c93d5f2e024b08718af34735c0"
+                "reference": "a1e26d1630c566048ed050764402d8ca6eb2210e"
             },
             "require": {
                 "illuminate/database": "^13.0",
@@ -183,7 +183,7 @@
                 "proprietary"
             ],
             "description": "The outbox table of the ECM services and the function that writes it.",
-            "time": "2026-12-30T16:12:34+00:00"
+            "time": "2026-12-31T10:20:58+00:00"
         },
         {
             "name": "composer/semver",
