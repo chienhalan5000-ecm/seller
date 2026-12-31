@@ -8,6 +8,7 @@ bootstrap/cache/*.php
 !composer.lock
 !config
 !db
+!known_hosts
 !php.ini
 !public
 public/build

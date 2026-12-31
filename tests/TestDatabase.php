@@ -33,7 +33,7 @@ final class TestDatabase
         $this->admin->exec((string) file_get_contents(__DIR__.'/database.sql'));
 
         if ($migrated) {
-            $this->dbmate('migrate', '--strict');
+            $this->migrate();
         }
     }
 
@@ -77,6 +77,17 @@ final class TestDatabase
     private static function parts(string $url): array
     {
         return array_map(strval(...), (array) parse_url($url)) + ['host' => '', 'user' => '', 'pass' => '', 'path' => ''];
+    }
+
+    /** The outbox first, then the tables of this service, as the migrate image does. */
+    public function migrate(): void
+    {
+        (new Process(
+            ['sh', 'vendor/chienhalan5000-ecm/outbox/migrate.sh'],
+            dirname(__DIR__),
+            ['DATABASE_URL' => $this->url('migrate')],
+        ))->mustRun();
+        $this->dbmate('migrate', '--strict');
     }
 
     public function dbmate(string ...$command): void

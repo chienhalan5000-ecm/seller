@@ -4,7 +4,7 @@ name: ui-ecm36
 
 services:
   preview:
-    build: ..
+    build: {context: .., secrets: [outbox_key]}
     image: ecm-dev/ui-ecm36-site
     user: "10001:10001"
     read_only: true

@@ -3,11 +3,18 @@
     "description": "Shops, their approval, the seller centre and the admin pages.",
     "type": "project",
     "license": "proprietary",
+    "repositories": [
+        {
+            "type": "git",
+            "url": "git@github.com:chienhalan5000-ecm/outbox.git"
+        }
+    ],
     "require": {
         "php": "~8.5.0",
         "ext-pcntl": "*",
         "ext-pdo_pgsql": "*",
         "ext-protobuf": "*",
+        "chienhalan5000-ecm/outbox": "0.1.0",
         "inertiajs/inertia-laravel": "^3.8",
         "laravel/framework": "^13.49",
         "open-telemetry/exporter-otlp": "^1.8",

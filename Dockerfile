@@ -5,9 +5,12 @@ COPY php.ini /usr/local/etc/php/php.ini
 WORKDIR /app
 
 FROM php AS composer
-RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends git openssh-client unzip && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e /usr/bin/composer /usr/local/bin/composer
 ENV COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_HOME=/tmp/composer
+# The package outbox is a private repo. Its deploy key can only read; it is there for `composer install` and in no layer.
+COPY known_hosts /etc/ssh/ssh_known_hosts
+ENV GIT_SSH_COMMAND="ssh -i /run/secrets/outbox_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
 
 # Tools for development and CI. The repository is mounted at /app, see tests/compose.yaml.
 FROM composer AS dev
@@ -24,7 +27,9 @@ RUN npm run build
 
 FROM composer AS build
 COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-interaction --no-progress --no-autoloader
+RUN --mount=type=secret,id=outbox_key,required=true \
+  composer install --no-dev --no-interaction --no-progress --no-autoloader \
+  && rm -r vendor/chienhalan5000-ecm/outbox/.git
 COPY . .
 # Also writes bootstrap/cache, the list of packages and providers. There is no config or route cache: it would freeze
 # APP_ENV in the image and gave 2 to 14 % (RESULTS.md).
@@ -46,9 +51,11 @@ RUN setcap -r /usr/local/bin/frankenphp
 
 # One-shot job: `docker build --target migrate`. Runs as seller_migrate before the service starts.
 FROM amacneil/dbmate:2.39.0@sha256:cf738768465232029c7f74bf0512f8e7d3a50e074ee59dcdc36843b5916b46a4 AS migrate
+COPY --from=build /app/vendor/chienhalan5000-ecm/outbox/migrate.sh /outbox/
+COPY --from=build /app/vendor/chienhalan5000-ecm/outbox/migrations /outbox/migrations
 COPY db/migrations /db/migrations
 USER 10001:10001
-ENTRYPOINT ["sh", "-ec", "DATABASE_URL=$(cat \"$DATABASE_URL_FILE\"); export DATABASE_URL; exec dbmate --no-dump-schema --migration-lock --migrations-dir /db/migrations migrate --strict"]
+ENTRYPOINT ["sh", "-ec", "DATABASE_URL=$(cat \"$DATABASE_URL_FILE\"); export DATABASE_URL; sh /outbox/migrate.sh; exec dbmate --no-dump-schema --migration-lock --migrations-dir /db/migrations migrate --strict"]
 
 # No shell and no package manager. Needs a writable /tmp.
 FROM gcr.io/distroless/base-debian13:nonroot@sha256:90ec1ffea069bc956aefca8e868eaf22db7126950e25fc63913c07a5c518ec75
