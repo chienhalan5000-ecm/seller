@@ -33,9 +33,10 @@ class TracingServiceProvider extends ServiceProvider
         $this->app->singleton(TracerProviderInterface::class, fn () => TracerProvider::builder()
             // Not the default resource, which adds host name, command line and more.
             ->setResource(ResourceInfo::create(Attributes::create(['service.name' => config('tracing.service_name')])))
-            // Only TraceRequest::terminate() sends, so nothing is sent while a client waits.
+            // In a request only TraceRequest::terminate() sends, so nothing is sent while a client waits. The worker has no client,
+            // and the 2048 spans that can wait here do not fit into its memory: it sends whenever it has 512.
             ->addSpanProcessor(new BatchSpanProcessor(
-                $this->app->make(SpanExporterInterface::class), Clock::getDefault(), autoFlush: false,
+                $this->app->make(SpanExporterInterface::class), Clock::getDefault(), autoFlush: $this->app->runningInConsole(),
             ))
             ->build());
     }

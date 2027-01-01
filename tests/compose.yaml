@@ -1,4 +1,4 @@
-# PHP and Node.js tools, a throwaway PostgreSQL and a browser for development and tests. Nothing here is used by the platform. Commands are in
+# PHP and Node.js tools, a throwaway PostgreSQL and Kafka, and a browser for development and tests. Nothing here is used by the platform. Commands are in
 # README.md.
 name: ecm-dev
 
@@ -16,6 +16,53 @@ services:
       interval: 2s
       retries: 30
 
+  seller-test-kafka:
+    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    # Kafka stores the login of the worker itself, so it is made after the start, with the rights of infra/compose/tools/model.py.
+    command:
+      - bash
+      - -ec
+      - |
+        cd /opt/kafka/bin
+        {
+          until ./kafka-topics.sh --bootstrap-server localhost:9091 --list; do sleep 1; done
+          ./kafka-configs.sh --bootstrap-server localhost:9091 --alter --entity-type users --entity-name seller \
+            --add-config 'SCRAM-SHA-512=[password=not-a-secret-only-for-tests]'
+          for topic in catalog.events pricing.events seller.dlq; do
+            ./kafka-topics.sh --bootstrap-server localhost:9091 --create --topic $$topic
+          done
+          acl() { ./kafka-acls.sh --bootstrap-server localhost:9091 --add --allow-principal User:seller "$$@"; }
+          acl --operation Read --topic catalog.events --topic pricing.events
+          acl --operation Write --topic seller.dlq
+          acl --operation Read --group seller. --resource-pattern-type prefixed
+          touch /tmp/ready
+        } >/dev/null 2>&1 &
+        exec /etc/kafka/docker/run
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # ADMIN is for the tests only. SASL is what the worker uses.
+      KAFKA_LISTENERS: CONTROLLER://localhost:9093,ADMIN://:9091,SASL://:9092
+      KAFKA_ADVERTISED_LISTENERS: ADMIN://seller-test-kafka:9091,SASL://seller-test-kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,ADMIN:PLAINTEXT,SASL:SASL_PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: ADMIN
+      KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+      KAFKA_LISTENER_NAME_SASL_SCRAM___SHA___512_SASL_JAAS_CONFIG: org.apache.kafka.common.security.scram.ScramLoginModule required;
+      KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      KAFKA_SUPER_USERS: User:ANONYMOUS
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    networks: [seller-test]
+    mem_limit: 1g
+    healthcheck:
+      test: [CMD, test, -f, /tmp/ready]
+      interval: 2s
+      retries: 60
+
   seller-test-php:
     build: {context: .., target: dev}
     image: ecm-dev/seller-test-php
@@ -26,6 +73,7 @@ services:
     networks: [seller-test]
     depends_on:
       seller-test-postgres: {condition: service_healthy}
+      seller-test-kafka: {condition: service_healthy}
     mem_limit: 2g
 
   seller-test-npm:

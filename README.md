@@ -24,7 +24,7 @@ PHP tests read the built files in `public/build`:
 
     docker compose -f tests/compose.yaml up -d --build --wait seller-test-site    # the production image
     docker compose -f tests/compose.yaml run --rm seller-test-browser             # opens it in Chromium; 6 s
-    docker compose -f tests/compose.yaml rm -sfv seller-test-postgres seller-test-site    # when you are done
+    docker compose -f tests/compose.yaml rm -sfv seller-test-postgres seller-test-kafka seller-test-site    # when you are done
 
 Start it on the shared dev stack, from `/opt/ecm/compose`:
 
@@ -46,7 +46,8 @@ The usual Laravel folders. What is special here:
     app/Http/Requests/ApiRequest.php     base of all form requests; refuses unknown fields and query parameters
     app/Http/Middleware/TraceRequest.php, app/Providers/TracingServiceProvider.php, app/Tracing/    OpenTelemetry
     app/Logging/JsonFormatter.php        the log format
-    app/Console/Commands/StartCommand.php    checks the settings, then becomes the web server
+    app/Console/Commands/StartCommand.php    checks the settings, then becomes the web server or the worker
+    app/Console/Commands/WorkerCommand.php   receives Kafka events
     config/                              only what differs from the defaults of the framework
     db/migrations/                       dbmate, plain SQL, up and down. There are no Laravel migrations
     routes/seller.php, routes/admin.php  the pages of each site, only under its host name
@@ -75,6 +76,22 @@ reads a body, so Caddy collects each body before it asks PHP:
   use a client address, configure `trustProxies` for that address only.
 - `php` never gets a request with a body directly.
 
+## The worker
+
+`php artisan app:worker` receives the events of other services. It runs in a container of its own with the same image, `seller-worker` in
+`infra/compose/services/seller.yaml`, so start both after every change: an old worker skips the event types that only the new code knows, and they do
+not come again. The consumer is `Ecm\Inbox\Consumer` of the package [inbox](https://github.com/chienhalan5000-ecm/inbox); its README has the rules for a
+handler. The topics are in `config/kafka.php`. To handle an event type:
+
+1. A class with `__invoke(Event $event): bool`, which writes through `DB` or a model. It answers `false` when a newer version is already there.
+   It may run twice, and the next event waits for it, so it never calls another service. Check the payload and throw `Unreadable` when it is wrong.
+2. A line in `handlers` of `config/kafka.php`: event type => class.
+3. A test like `tests/Feature/WorkerTest.php`, with the examples of the schema in the package `contracts`.
+
+An event that fails 5 times goes to `seller.dlq`, with the log line `Event moved to the dead-letter topic`. Kafka lets the worker in only when
+`infra/compose/tools/model.py` gives the user `seller` the topics, which is ECM-74. The worker writes `/tmp/worker-ready` every second while it is in its
+group; the health check looks at the age of that file. What it costs: [bench/RESULTS.md](bench/RESULTS.md).
+
 ## Add a page
 
 1. A line in `pages()` of `tests/Feature/PagesTest.php`: address, component, and every field the page may send. A page
@@ -102,13 +119,14 @@ Rules for pages:
   failed `<Link>` opens its address again and ends there too.
 - There is no session, login or CSRF check yet, so no page may change data. ECM-6 adds them.
 
-## The package outbox
+## The packages inbox and outbox
 
-The table `outbox`, its migrations and `Ecm\Outbox\Outbox::add`, which publishes an event, come from the package
-[outbox](https://github.com/chienhalan5000-ecm/outbox). Its migrations run before the ones in `db/migrations`, in the migrate image and in
-the tests, and have a list of their own, `outbox_migrations`. Change them there and raise the version in `composer.json` here.
+The table `processed_event`, its migrations and the Kafka consumer come from the package [inbox](https://github.com/chienhalan5000-ecm/inbox). The table
+`outbox`, its migrations and `Ecm\Outbox\Outbox::add`, which publishes an event, come from the package
+[outbox](https://github.com/chienhalan5000-ecm/outbox). Their migrations run before the ones in `db/migrations`, in the migrate image and in
+the tests, and have lists of their own, `inbox_migrations` and `outbox_migrations`. Change them there and raise the version in `composer.json` here.
 
-Composer reads that public repo over HTTPS, without a key or token.
+Composer reads these public repos over HTTPS, without a key or token.
 
 ## The package contracts
 
@@ -146,6 +164,8 @@ Rules that are easy to miss:
 | `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT` | name in traces, and the collector, for example `http://otel-collector:4318` |
 | `SELLER_HOST`, `ADMIN_HOST` | the host name of each site, in small letters, without scheme and port. They must differ |
 | `PORT` | default 8080 |
+| `KAFKA_BROKERS`, `KAFKA_USERNAME` | only for the worker, for example `kafka:9092` and `seller` |
+| `KAFKA_PASSWORD_FILE` | only for the worker: path of a file with the password of that user |
 
 Server-side rendering is off in `config/inertia.php`, and no variable turns it on. The container needs a writable `/tmp`. `GET /healthz` answers while the process runs, also when all threads are busy.
 `GET /readyz` answers 503 when PostgreSQL does not answer within 2 seconds.

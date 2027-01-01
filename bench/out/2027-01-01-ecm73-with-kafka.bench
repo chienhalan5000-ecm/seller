@@ -1,0 +1,14 @@
+# 2027-01-01 23:58:30 Vietnam time, load average before the run: 3.06 1.55 1.30
+lab: seller-worker
+cpu: 13th Gen Intel(R) Core(TM) i5-13400F, 16 threads
+Unit total-B assume=exact better=lower
+BenchmarkImage/seller 1 213758464 total-B
+BenchmarkMemory/idle 1 38191104 rss-B
+BenchmarkMemory/after_10000_events 1 46415872 rss-B
+# exit code, killed for memory: 0 false
+BenchmarkMemory/idle 1 38334464 rss-B
+BenchmarkMemory/after_10000_events 1 48091136 rss-B
+# exit code, killed for memory: 0 false
+BenchmarkMemory/idle 1 38174720 rss-B
+BenchmarkMemory/after_10000_events 1 47980544 rss-B
+# exit code, killed for memory: 0 false

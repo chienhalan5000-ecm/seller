@@ -1,6 +1,6 @@
 # PHP with FrankenPHP, the web server that runs PHP inside its own process.
 FROM dunglas/frankenphp:1.14.2-php8.5.14-trixie@sha256:b4d48156eddb8f24b56b27f19d046745d2b27c7a576f2d762c31d02937361e93 AS php
-RUN install-php-extensions pcntl pdo_pgsql protobuf-5.37.1
+RUN install-php-extensions pcntl pdo_pgsql protobuf-5.37.1 rdkafka-6.0.5
 COPY php.ini /usr/local/etc/php/php.ini
 WORKDIR /app
 
@@ -25,7 +25,7 @@ RUN npm run build
 FROM composer AS build
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --no-progress --no-autoloader \
-  && rm -r vendor/chienhalan5000-ecm/outbox/.git
+  && rm -r vendor/chienhalan5000-ecm/inbox/.git vendor/chienhalan5000-ecm/outbox/.git
 COPY . .
 # Also writes bootstrap/cache, the list of packages and providers. There is no config or route cache: it would freeze
 # APP_ENV in the image and gave 2 to 14 % (RESULTS.md).
@@ -47,11 +47,13 @@ RUN setcap -r /usr/local/bin/frankenphp
 
 # One-shot job: `docker build --target migrate`. Runs as seller_migrate before the service starts.
 FROM amacneil/dbmate:2.39.0@sha256:cf738768465232029c7f74bf0512f8e7d3a50e074ee59dcdc36843b5916b46a4 AS migrate
+COPY --from=build /app/vendor/chienhalan5000-ecm/inbox/migrate.sh /inbox/
+COPY --from=build /app/vendor/chienhalan5000-ecm/inbox/migrations /inbox/migrations
 COPY --from=build /app/vendor/chienhalan5000-ecm/outbox/migrate.sh /outbox/
 COPY --from=build /app/vendor/chienhalan5000-ecm/outbox/migrations /outbox/migrations
 COPY db/migrations /db/migrations
 USER 10001:10001
-ENTRYPOINT ["sh", "-ec", "DATABASE_URL=$(cat \"$DATABASE_URL_FILE\"); export DATABASE_URL; sh /outbox/migrate.sh; exec dbmate --no-dump-schema --migration-lock --migrations-dir /db/migrations migrate --strict"]
+ENTRYPOINT ["sh", "-ec", "DATABASE_URL=$(cat \"$DATABASE_URL_FILE\"); export DATABASE_URL; sh /inbox/migrate.sh; sh /outbox/migrate.sh; exec dbmate --no-dump-schema --migration-lock --migrations-dir /db/migrations migrate --strict"]
 
 # No shell and no package manager. Needs a writable /tmp.
 FROM gcr.io/distroless/base-debian13:nonroot@sha256:90ec1ffea069bc956aefca8e868eaf22db7126950e25fc63913c07a5c518ec75

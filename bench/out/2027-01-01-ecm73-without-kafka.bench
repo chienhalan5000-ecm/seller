@@ -1,0 +1,5 @@
+# 2027-01-01 23:58:30 Vietnam time, load average before the run: 3.06 1.55 1.30
+lab: seller-worker
+cpu: 13th Gen Intel(R) Core(TM) i5-13400F, 16 threads
+Unit total-B assume=exact better=lower
+BenchmarkImage/seller 1 210401280 total-B
