@@ -37,6 +37,7 @@ jobs:
       - run: |
           docker compose -f tests/compose.yaml build seller-test-site seller-test-design
           docker compose -f tests/compose.yaml run --rm seller-test-browser
+      - run: tests/images.sh # the migrate image, and the extension of the worker in the production image
       - name: The image has no Node.js
         run: |
           image=$(docker create ecm-dev/seller-test-site)

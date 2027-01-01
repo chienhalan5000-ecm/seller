@@ -6,7 +6,8 @@
 - **Memory of the worker:** just under 40 MB when nothing comes, just under 50 MB after 10,000 events that each store a row and send an event. The limit in
   `infra/compose/services/seller.yaml` is 128 MB, and PHP stops a script above 32 MB of its own.
 
-Three starts each, files `out/2027-01-01-ecm73-with-kafka.bench` and `out/2027-01-01-ecm73-without-kafka.bench`.
+Three starts each, files `out/2027-01-02-ecm73-collector-with-kafka.bench` and `out/2027-01-02-ecm73-collector-without-kafka.bench`. All traces were sent to a
+server that took them. The run of the evening before, `out/2027-01-01-ecm73-*.bench`, had none, so the worker dropped most traces. Its memory was the same.
 
 The first version of the worker did not survive this run: PHP stopped it at its memory limit of 32 MB while it handled the 10,000 events, because up to 2048
 finished spans waited for the next second. Commands now send spans as soon as there are 512 (`TracingServiceProvider`).
