@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "492b17767287e2fe07e7cca89a8d1547",
+    "content-hash": "20cde9f97feb8a38e3dc38fd01865469",
     "packages": [
         {
             "name": "brick/math",
@@ -147,7 +147,7 @@
             "version": "v0.1.2",
             "source": {
                 "type": "git",
-                "url": "git@github.com:chienhalan5000-ecm/outbox.git",
+                "url": "https://github.com/chienhalan5000-ecm/outbox.git",
                 "reference": "a7c2ec4482f85339a29e8756e93a536551c17430"
             },
             "require": {

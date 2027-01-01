@@ -17,8 +17,7 @@ PHP tests read the built files in `public/build`:
     npmc run format
 
     phpc() { docker compose -f tests/compose.yaml run --rm seller-test-php "$@"; }
-    # Install. Only this command gets the deploy key; it reads the private package outbox.
-    docker compose -f tests/compose.yaml run --rm -v /opt/ecm/secrets/outbox_key:/run/secrets/outbox_key:ro seller-test-php composer install
+    phpc composer install
     phpc composer check         # what CI runs: Pint, PHPStan, PHPUnit; about 45 s
     phpc composer format        # fix the formatting
     phpc vendor/bin/phpunit --testsuite feature    # the fast half, 1 s
@@ -109,9 +108,7 @@ The table `outbox`, its migrations and `Ecm\Outbox\Outbox::add`, which publishes
 [outbox](https://github.com/chienhalan5000-ecm/outbox). Its migrations run before the ones in `db/migrations`, in the migrate image and in
 the tests, and have a list of their own, `outbox_migrations`. Change them there and raise the version in `composer.json` here.
 
-Composer reads that private repo with a deploy key that can only read: `/opt/ecm/secrets/outbox_key` on the PC, the secret `OUTBOX_KEY` of
-this repo in CI, stored for Actions and for Dependabot. `Permission denied (publickey)` or a missing secret `outbox_key` means that the key
-is not there. `known_hosts` holds the public key of github.com.
+Composer reads that public repo over HTTPS, without a key or token.
 
 ## Add an API
 

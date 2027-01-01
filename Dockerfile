@@ -5,12 +5,9 @@ COPY php.ini /usr/local/etc/php/php.ini
 WORKDIR /app
 
 FROM php AS composer
-RUN apt-get update && apt-get install -y --no-install-recommends git openssh-client unzip && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends git unzip && rm -rf /var/lib/apt/lists/*
 COPY --from=composer:2.11.4@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e /usr/bin/composer /usr/local/bin/composer
 ENV COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_HOME=/tmp/composer
-# The package outbox is a private repo. Its deploy key can only read; it is there for `composer install` and in no layer.
-COPY known_hosts /etc/ssh/ssh_known_hosts
-ENV GIT_SSH_COMMAND="ssh -i /run/secrets/outbox_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
 
 # Tools for development and CI. The repository is mounted at /app, see tests/compose.yaml.
 FROM composer AS dev
@@ -27,8 +24,7 @@ RUN npm run build
 
 FROM composer AS build
 COPY composer.json composer.lock ./
-RUN --mount=type=secret,id=outbox_key,required=true \
-  composer install --no-dev --no-interaction --no-progress --no-autoloader \
+RUN composer install --no-dev --no-interaction --no-progress --no-autoloader \
   && rm -r vendor/chienhalan5000-ecm/outbox/.git
 COPY . .
 # Also writes bootstrap/cache, the list of packages and providers. There is no config or route cache: it would freeze

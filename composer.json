@@ -6,7 +6,7 @@
     "repositories": [
         {
             "type": "git",
-            "url": "git@github.com:chienhalan5000-ecm/outbox.git"
+            "url": "https://github.com/chienhalan5000-ecm/outbox.git"
         }
     ],
     "require": {

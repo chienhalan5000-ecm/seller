@@ -41,7 +41,7 @@ services:
 
   # The production image under the names of both sites, for the browser below. Its pages need no database.
   seller-test-site: &site
-    build: {context: .., secrets: [outbox_key]}
+    build: ..
     image: ecm-dev/seller-test-site
     user: "10001:10001"
     read_only: true
@@ -83,10 +83,6 @@ services:
       seller-test-site: {condition: service_healthy}
       seller-test-design: {condition: service_healthy}
     mem_limit: 3g
-
-# Reads the package outbox. Only the build of the production image gets it, and no container.
-secrets:
-  outbox_key: {file: "${OUTBOX_KEY_FILE:-/opt/ecm/secrets/outbox_key}"}
 
 networks:
   seller-test:
