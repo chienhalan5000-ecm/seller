@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\DevPing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\Validator;
 use Tests\TestCase;
 
 class DevPingTest extends TestCase
@@ -32,6 +34,22 @@ class DevPingTest extends TestCase
         foreach ($events as $event) {
             $this->assertMatchesRegularExpression("/^00-{$trace}-[0-9a-f]{16}-01$/", $event->traceparent);
         }
+    }
+
+    public function test_it_sends_the_payload_of_the_contract_and_nothing_that_is_not_in_it(): void
+    {
+        $id = (string) Str::uuid();
+        $this->postJson('/dev/ping', ['id' => $id])->assertStatus(202);
+
+        $event = $this->outbox($id)->sole();
+        $schema = json_decode((string) file_get_contents(
+            base_path("vendor/chienhalan5000-ecm/contracts/events/seller/{$event->type}.schema.json"),
+        ));
+        // Consumers accept unknown fields. The publisher must not have any: it is a typo or data that nobody approved.
+        $schema->additionalProperties = false;
+        $error = (new Validator)->validate(json_decode($event->payload), $schema)->error();
+
+        $this->assertNull($error, $error ? (string) json_encode((new ErrorFormatter)->format($error)) : '');
     }
 
     public function test_it_uses_one_aggregate_id_however_the_client_writes_the_uuid(): void
