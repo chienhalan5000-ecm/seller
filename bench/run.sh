@@ -26,10 +26,14 @@ size "$1" | tee -a "$name-with-kafka.bench"
 size "$2" | tee -a "$name-without-kafka.bench"
 
 secrets=$(mktemp -d)
-trap 'docker rm -f seller-bench-worker >/dev/null 2>&1; rm -rf "$secrets"' EXIT
+trap 'docker rm -f seller-bench-worker seller-bench-collector >/dev/null 2>&1; rm -rf "$secrets"' EXIT
 chmod 755 "$secrets"
 php php bench/events.php database > "$secrets/dsn"
 printf 'not-a-secret-only-for-tests' > "$secrets/kafka"
+state() { docker inspect -f "{{.State.$1}}" seller-bench-worker; }
+# Takes the traces and answers 200, so that the worker encodes and sends all of them.
+docker run -d --name seller-bench-collector --network ecm-dev-seller-test -v "$PWD/bench/collector.php:/collector.php:ro" \
+  ecm-dev/seller-test-php php -S 0.0.0.0:4318 /collector.php >/dev/null
 memory() { # what docker stats shows: without the file cache that the kernel can drop
   local group; group=/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' seller-bench-worker).scope
   echo "BenchmarkMemory/$1 1 $(($(cat "$group/memory.current") - $(awk '/^inactive_file/ {print $2}' "$group/memory.stat"))) rss-B"
@@ -39,15 +43,19 @@ for _ in 1 2 3; do
     --security-opt no-new-privileges:true --tmpfs /tmp -v "$secrets:/run/secrets:ro" \
     -v "$PWD/bench/kafka.php:/app/config/kafka.php:ro" -v "$PWD/bench/StoreAPing.php:/app/app/StoreAPing.php:ro" \
     -e APP_ENV=dev -e SELLER_HOST=seller.ecm.test -e ADMIN_HOST=admin.ecm.test -e DATABASE_URL_FILE=/run/secrets/dsn \
-    -e OTEL_SERVICE_NAME=seller-worker -e OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:9 \
+    -e OTEL_SERVICE_NAME=seller-worker -e OTEL_EXPORTER_OTLP_ENDPOINT=http://seller-bench-collector:4318 \
     -e KAFKA_BROKERS=seller-test-kafka:9092 -e KAFKA_USERNAME=seller -e KAFKA_PASSWORD_FILE=/run/secrets/kafka \
     "$1" /usr/local/bin/php artisan app:worker >/dev/null
   sleep 30
   memory idle
   php php bench/events.php send 10000
-  until [ "$(php php bench/events.php unfinished)" = 0 ]; do sleep 1; done
+  until [ "$(php php bench/events.php unfinished)" = 0 ]; do
+    [ "$(state Running)" = true ] || { echo "# the worker ended too early, exit code $(state ExitCode), killed for memory: $(state OOMKilled)"; exit 1; }
+    sleep 1
+  done
   memory after_10000_events
   docker stop seller-bench-worker >/dev/null
-  echo "# exit code, killed for memory: $(docker inspect -f '{{.State.ExitCode}} {{.State.OOMKilled}}' seller-bench-worker)"
+  echo "# exit code, killed for memory: $(state ExitCode) $(state OOMKilled)"
   docker rm seller-bench-worker >/dev/null
 done | tee -a "$name-with-kafka.bench"
+echo "# batches of traces sent: $(docker logs seller-bench-collector 2>&1 | grep -c ' Accepted$')" | tee -a "$name-with-kafka.bench"
