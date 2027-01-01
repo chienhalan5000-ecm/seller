@@ -110,6 +110,12 @@ the tests, and have a list of their own, `outbox_migrations`. Change them there 
 
 Composer reads that public repo over HTTPS, without a key or token.
 
+## The package contracts
+
+The schema of every event comes from the package [contracts](https://github.com/chienhalan5000-ecm/contracts), in `require-dev`, so the image
+does not have it. Check the payload of each event against it with `opis/json-schema`, as `DevPingTest` does. Change a schema there
+and raise the version here, never copy it.
+
 ## Add an API
 
 1. A migration in `db/migrations`, named `<UTC time>_<what>.sql`. Never edit one that is on `main`. The app role can
