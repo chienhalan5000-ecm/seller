@@ -29,7 +29,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: chienhalan5000-ecm/ci/migrations@v1.0.0
+      - uses: chienhalan5000-ecm/ci/migrations@v2.0.0
       # The pages come first: the PHP tests read the built files, and there is no Node.js in the PHP container.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -39,14 +39,7 @@ jobs:
       - run: npm run check # formatter, linter, type check, build, tests of the built files
       # PHP, FrankenPHP and the extensions of the production image, plus Composer and dbmate.
       - run: docker build --target dev --tag seller-dev .
-      # The deploy key of the package outbox, for the install here and for the image below. ssh refuses a key without its last
-      # line break, and `gh secret set` drops that one.
-      - run: |
-          (umask 077; printf '%s\n' "$OUTBOX_KEY" > "$RUNNER_TEMP/outbox_key")
-          docker run --rm --volume "$PWD:/app" --volume "$RUNNER_TEMP/outbox_key:/run/secrets/outbox_key:ro" \
-            seller-dev composer install --no-interaction --no-progress
-        env:
-          OUTBOX_KEY: ${{ secrets.OUTBOX_KEY }}
+      - run: docker run --rm --volume "$PWD:/app" seller-dev composer install --no-interaction --no-progress
       - run: >
           docker run --rm --network host --volume "$PWD:/app"
           --env TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres
@@ -54,11 +47,7 @@ jobs:
       # Builds the production image and opens it in Chromium.
       - run: |
           docker compose -f tests/compose.yaml build seller-test-site seller-test-design
-          rm "$RUNNER_TEMP/outbox_key"
           docker compose -f tests/compose.yaml run --rm seller-test-browser
-        env:
-          OUTBOX_KEY_FILE: ${{ runner.temp }}/outbox_key
-          BUILDX_BAKE_ENTITLEMENTS_FS: 0 # the key is outside this folder, and buildx would ask before it reads it
       - name: The image has no Node.js
         run: |
           image=$(docker create ecm-dev/seller-test-site)
