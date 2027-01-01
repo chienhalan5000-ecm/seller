@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d387a7cb460d92c04db995ef6c09803f",
+    "content-hash": "bda2a09df2395e2778d311fc0ce7c3f5",
     "packages": [
         {
             "name": "brick/math",
@@ -141,6 +141,58 @@
             ],
             "time": "2026-09-06T14:11:38+00:00",
             "published-time": "2026-09-06T14:15:00+00:00"
+        },
+        {
+            "name": "chienhalan5000-ecm/inbox",
+            "version": "v0.1.4",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/chienhalan5000-ecm/inbox.git",
+                "reference": "3173883da54fac22943cb1aef0eac0b4b3bec100"
+            },
+            "require": {
+                "ext-rdkafka": "^6.0",
+                "illuminate/database": "^13.0",
+                "illuminate/support": "^13.0",
+                "open-telemetry/api": "^1.0",
+                "php": "~8.5.0"
+            },
+            "require-dev": {
+                "ext-pcntl": "*",
+                "ext-pdo_pgsql": "*",
+                "ext-posix": "*",
+                "illuminate/events": "^13.0",
+                "laravel/pint": "^1.33",
+                "open-telemetry/sdk": "^1.21",
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^13.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Ecm\\Inbox\\": "php/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Ecm\\Inbox\\Test\\": "test/php/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "phpunit --bootstrap .vendor/autoload.php --fail-on-all-issues --do-not-record-test-run-history test/php"
+                ],
+                "check": [
+                    "pint --test php test/php",
+                    "phpstan analyse --level 8 --no-progress --memory-limit=1G php test/php",
+                    "@test"
+                ]
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "The Kafka consumer of the ECM services on Laravel and its table processed_event.",
+            "time": "2027-01-01T16:56:32+00:00"
         },
         {
             "name": "chienhalan5000-ecm/outbox",
@@ -9323,7 +9375,8 @@
         "php": "~8.5.0",
         "ext-pcntl": "*",
         "ext-pdo_pgsql": "*",
-        "ext-protobuf": "*"
+        "ext-protobuf": "*",
+        "ext-rdkafka": "*"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"

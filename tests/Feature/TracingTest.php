@@ -8,6 +8,7 @@ use OpenTelemetry\API\Trace\StatusCode;
 use OpenTelemetry\SDK\Trace\SpanDataInterface;
 use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
 use OpenTelemetry\SDK\Trace\SpanExporterInterface;
+use OpenTelemetry\SDK\Trace\TracerProviderInterface;
 use Tests\TestCase;
 
 class TracingTest extends TestCase
@@ -52,6 +53,16 @@ class TracingTest extends TestCase
             "00-{$request->getTraceId()}-{$request->getSpanId()}-0%d",
             $this->outbox($id)->sole()->traceparent,
         );
+    }
+
+    public function test_a_command_sends_its_spans_before_they_fill_the_memory(): void
+    {
+        $tracer = $this->app->make(TracerProviderInterface::class)->getTracer('test');
+        for ($i = 0; $i < 600; $i++) {
+            $tracer->spanBuilder('event')->startSpan()->end();
+        }
+
+        $this->assertCount(512, $this->spans);
     }
 
     public function test_a_failed_request_is_an_error_and_an_unknown_path_is_not_a_name(): void

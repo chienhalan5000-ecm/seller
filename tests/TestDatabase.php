@@ -79,14 +79,16 @@ final class TestDatabase
         return array_map(strval(...), (array) parse_url($url)) + ['host' => '', 'user' => '', 'pass' => '', 'path' => ''];
     }
 
-    /** The outbox first, then the tables of this service, as the migrate image does. */
+    /** The packages first, then the tables of this service, as the migrate image does. */
     public function migrate(): void
     {
-        (new Process(
-            ['sh', 'vendor/chienhalan5000-ecm/outbox/migrate.sh'],
-            dirname(__DIR__),
-            ['DATABASE_URL' => $this->url('migrate')],
-        ))->mustRun();
+        foreach (['inbox', 'outbox'] as $package) {
+            (new Process(
+                ['sh', "vendor/chienhalan5000-ecm/{$package}/migrate.sh"],
+                dirname(__DIR__),
+                ['DATABASE_URL' => $this->url('migrate')],
+            ))->mustRun();
+        }
         $this->dbmate('migrate', '--strict');
     }
 
